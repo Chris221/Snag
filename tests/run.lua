@@ -3,6 +3,7 @@ package.path = "tests/?.lua;" .. package.path
 
 local FILES = {
   "test_core",
+  "test_snag",
 }
 
 local tests = {}
