@@ -1,5 +1,7 @@
 # Snag
 
+<img src="https://raw.githubusercontent.com/Chris221/Snag/main/Images/icon.png" alt="Snag icon: a fishhook that has caught a green beetle" width="160">
+
 Snag catches Lua errors in the addons that use it and gives you one report to paste at
 [chrissiena.com/bugs](https://chrissiena.com/bugs), so the author hears about the bug.
 

@@ -3,9 +3,13 @@
 ## Notes: Catches errors in addons that use it and gives you one report to paste at chrissiena.com/bugs.
 ## Author: Chris221221
 ## Version: 1.0.0
+## IconTexture: Interface\AddOns\Snag\Media\icon
 ## X-Snag: 1
 ## X-License: GNU GPL v3
 ## X-Website: https://github.com/Chris221/Snag
+## X-Curse-Project-ID: 1847560
+## X-Wago-ID: qKQgEENx
+## X-WoWI-ID: 27339
 ## SavedVariables: SnagDB
 
 Core.lua

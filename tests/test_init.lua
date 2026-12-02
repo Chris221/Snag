@@ -180,3 +180,25 @@ test("init: every TOC carries a suffix the packager reads", function()
   end
   truthy(not exists("Snag/Snag_Forever.toc"), "Snag_Forever.toc is not a packager suffix; use _Camelot")
 end)
+
+test("init: every TOC shows Snag's icon, and the icon ships in the addon folder", function()
+  for _, s in ipairs({ "", "_Mainline", "_Camelot", "_Mists", "_Cata", "_Wrath", "_TBC", "_Vanilla" }) do
+    local f = assert(io.open("Snag/Snag" .. s .. ".toc", "rb"))
+    local toc = f:read("*a"); f:close()
+    eq(toc:match("\n## IconTexture: ([^\r\n]+)"), "Interface\\AddOns\\Snag\\Media\\icon", "Snag" .. s .. ".toc")
+  end
+  local tga = io.open("Snag/Media/icon.tga", "rb")
+  truthy(tga, "Snag/Media/icon.tga missing")
+  tga:close()
+end)
+
+-- The packager uploads to the projects these name (CurseForge 1847560, Wago qKQgEENx, WoWInterface 27339).
+test("init: every TOC names Snag's CurseForge, Wago and WoWInterface projects", function()
+  for _, s in ipairs({ "", "_Mainline", "_Camelot", "_Mists", "_Cata", "_Wrath", "_TBC", "_Vanilla" }) do
+    local f = assert(io.open("Snag/Snag" .. s .. ".toc", "rb"))
+    local toc = f:read("*a"); f:close()
+    eq(toc:match("\n## X%-Curse%-Project%-ID: ([^\r\n]+)"), "1847560", "Snag" .. s .. ".toc")
+    eq(toc:match("\n## X%-Wago%-ID: ([^\r\n]+)"), "qKQgEENx", "Snag" .. s .. ".toc")
+    eq(toc:match("\n## X%-WoWI%-ID: ([^\r\n]+)"), "27339", "Snag" .. s .. ".toc")
+  end
+end)
