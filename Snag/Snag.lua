@@ -361,21 +361,37 @@ function Reporter:show(say)
   end
 end
 
--- Replies go through say, which adds the "[Snag] " prefix in game.
+-- Replies go through say, which adds the "[Snag] " prefix in game. Returns true when the caller
+-- should raise the test error.
 function Reporter:runSlash(args, say)
   local cmd = string.lower(string.match(args or "", "^%s*(%S*)") or "")
   local st = self:state()
   if cmd == "" or cmd == "show" then
     self:show(say)
+  elseif cmd == "quiet" then
+    st.quiet = not st.quiet
+    say(st.quiet and "Chat lines off: /snag still copies reports." or "Chat lines on.")
   elseif cmd == "dev" then
     st.dev = not st.dev
     say("Dev mode " .. (st.dev and "on" or "off") .. ".")
+  elseif cmd == "clear" then
+    for i = #st.recent, 1, -1 do st.recent[i] = nil end
+    say("Saved reports cleared.")
+  elseif cmd == "crash" then
+    if st.dev then return true end
+    say("Turn on /snag dev first.")
+  else
+    say("Usage: /snag [show | quiet | dev | clear | crash]")
   end
+  return false
 end
 
 function Reporter:HandleSlash(args, say)
-  local ok, err = pcall(function() self:runSlash(args, say) end)
+  local crash = false
+  local ok, err = pcall(function() crash = self:runSlash(args, say) end)
   if not ok then self:fail(err) end
+  -- Raised here, in Snag's own file, so the error is Snag's and gets reported like any other.
+  if crash then error("Snag test error") end
 end
 
 -- opts = { state = function() return SnagDB end, env = optional }
