@@ -1,0 +1,25 @@
+# BigWigs packager (.github/workflows/release.yml). The addon lives in Snag/, so the
+# zip is that folder alone; everything at the repo root stays out.
+package-as: Snag
+
+move-folders:
+  Snag/Snag: Snag
+
+ignore:
+  - README.md
+  - CHANGELOG.md
+  - CONTRIBUTING.md
+  - LICENSE
+  - Images
+  - docs
+  - tests
+  - tools
+  - build.js
+  - package.json
+  - package-lock.json
+  - RELEASE_NOTES.md
+
+# Written by tools/release-notes.sh before packaging: just this version's CHANGELOG.md section.
+manual-changelog:
+  filename: RELEASE_NOTES.md
+  markup-type: markdown

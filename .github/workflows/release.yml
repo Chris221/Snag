@@ -1,0 +1,39 @@
+name: Release
+
+# Push an annotated tag (git tag -a v1.0.0 -m "Snag 1.0.0"; git push origin v1.0.0).
+# The tests run first; then the BigWigs packager zips Snag/ (see .pkgmeta), creates the
+# GitHub release with the zip and release.json, and uploads the zip to CurseForge, Wago and
+# WoWInterface (project IDs from the TOC's X-Curse-Project-ID, X-Wago-ID and X-WoWI-ID).
+# A tag with "beta" or "alpha" in it is released as that type.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+      WOWI_API_TOKEN: ${{ secrets.WOWI_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the packager needs the tags and history
+
+      - name: Install Lua 5.4
+        run: sudo apt-get update && sudo apt-get install -y lua5.4
+
+      - name: Run tests
+        run: lua5.4 tests/run.lua
+
+      # Just this version's changelog section, and the tag must match ## Version: in the TOC.
+      - name: Release notes
+        run: bash tools/release-notes.sh "$GITHUB_REF_NAME"
+
+      - uses: BigWigsMods/packager@v2

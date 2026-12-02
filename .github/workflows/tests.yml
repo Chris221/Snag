@@ -1,0 +1,64 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lua:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Lua 5.4
+        run: sudo apt-get update && sudo apt-get install -y lua5.4
+
+      - name: Run tests
+        run: lua5.4 tests/run.lua
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - run: npm ci
+      - run: npm run build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: snag-addon
+          path: build/
+
+  # Dry run of the release packager (.pkgmeta): builds the zip, uploads nothing.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Release notes
+        run: bash tools/release-notes.sh
+
+      - uses: BigWigsMods/packager@v2
+        with:
+          args: -d
+
+      - name: Show the zip's contents
+        run: unzip -l .release/*.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: snag-packaged
+          path: .release/*.zip
+          include-hidden-files: true # .release/ is a dot-folder, which upload-artifact skips by default
+          if-no-files-found: error

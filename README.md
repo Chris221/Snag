@@ -1,0 +1,48 @@
+# Snag
+
+Snag catches Lua errors in the addons that use it and gives you one report to paste at
+[chrissiena.com/bugs](https://chrissiena.com/bugs), so the author hears about the bug.
+
+Nothing is sent anywhere by the addon. Your character and realm names are taken out of every report.
+
+## For players
+
+The first time an addon hits an error in a session, one line appears in chat:
+
+```
+[Snag] Drink hit an error. Type /snag to copy the report.
+```
+
+| Command | What it does |
+|---|---|
+| `/snag` | Opens the copy box with every saved report (up to 5), one per line. Press Ctrl+C and paste them all at chrissiena.com/bugs. |
+| `/snag quiet` | Turns the chat line off (or back on). Errors are still saved for `/snag`. |
+| `/snag clear` | Empties the saved reports. |
+| `/snag dev` | Dev mode: reports are marked as tests and never alert the author. |
+| `/snag crash` | In dev mode, raises a test error. |
+
+At most one line per bug and three per session, and nothing during combat.
+
+## For addon authors
+
+Add two lines to every one of your addon's TOC files:
+
+```
+## OptionalDeps: Snag
+## X-Snag: 1
+```
+
+Your addon still loads and works without Snag. With it, Snag catches errors from your addon's
+own files (not its embedded `Libs/`) and blocked actions it causes. Each report carries your
+addon's folder name and `## Version`.
+
+The site only takes reports from addons on its allowed list, so ask for yours to be added.
+On CurseForge, mark Snag as a Required Dependency so addon managers install it.
+
+## Development
+
+- Tests: `lua tests/run.lua` (Lua 5.4; the game runs Lua 5.1).
+- Build a zip: `npm install`, then `npm run build` (writes `build/`).
+- Release: add a `### Changes in <version>` section to CHANGELOG.md, set `## Version` in every
+  TOC, then push an annotated tag `v<version>`.
+- `tests/fixtures/bug-groups.txt` must stay byte-identical with the site's copy in addon-bugs.
