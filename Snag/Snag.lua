@@ -446,6 +446,23 @@ function buildRealEnv()
     if b and b ~= "" then list[#list + 1] = b end
     return list
   end
+  -- Installed addons whose TOC says "## X-Snag: 1" (whitespace allowed), with their ## Version.
+  function env.addons()
+    local A = C_AddOns or {}
+    local count = A.GetNumAddOns or GetNumAddOns
+    local info = A.GetAddOnInfo or GetAddOnInfo
+    local meta = A.GetAddOnMetadata or GetAddOnMetadata
+    local list = {}
+    if not (count and info and meta) then return list end
+    for i = 1, count() do
+      local folder = info(i)
+      local optIn = folder and meta(folder, "X-Snag")
+      if type(optIn) == "string" and optIn:match("^%s*1%s*$") then
+        list[#list + 1] = { folder = folder, version = meta(folder, "Version") or "0" } -- "0" passes the site's rule
+      end
+    end
+    return list
+  end
   function env.interface() return (select(4, GetBuildInfo())) end
   function env.build()
     local version, build = GetBuildInfo()

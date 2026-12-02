@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: Snag
+## Notes: Catches errors in addons that use it and gives you one report to paste at chrissiena.com/bugs.
+## Author: Chris221221
+## Version: 1.0.0
+## X-Snag: 1
+## X-License: GNU GPL v3
+## X-Website: https://github.com/Chris221/Snag
+## SavedVariables: SnagDB
+
+Core.lua
+Snag.lua
+Init.lua

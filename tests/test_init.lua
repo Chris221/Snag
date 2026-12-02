@@ -1,0 +1,172 @@
+-- Init.lua and the real env, against stubbed WoW globals: SnagDB, start at Snag's own ADDON_LOADED,
+-- discovery from TOC metadata, the slash command, and frames hiding in combat.
+local bit = dofile("tests/bit_shim.lua")
+
+local function payloadOf(s)
+  local b64 = s:match("^!Snag:1:([^:]*):")
+  local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+  local out, bits, nbits = {}, 0, 0
+  for ch in b64:gmatch("[^=]") do
+    bits = bits * 64 + (alphabet:find(ch, 1, true) - 1)
+    nbits = nbits + 6
+    if nbits >= 8 then
+      nbits = nbits - 8
+      out[#out + 1] = string.char(bits // (1 << nbits))
+      bits = bits % (1 << nbits)
+    end
+  end
+  return table.concat(out)
+end
+
+local function field(report, key)
+  return payloadOf(report):match("\n?" .. key .. "=([^\n]*)")
+end
+
+-- Installed addons and their TOC metadata, in load-list order.
+local ADDONS = {
+  { "Drink", { ["X-Snag"] = "1", Version = "1.2.0" } },
+  { "ZeldaLoot_Classic", { ["X-Snag"] = " 1 ", Version = "2.4.0" } },
+  { "Other", { ["X-Snag"] = "true", Version = "9" } },
+  { "Plain", { Version = "1" } },
+  { "Snag", { ["X-Snag"] = "1" } }, -- no Version: reports say "0"
+}
+
+-- Runs fn(world) with WoW's globals stubbed and Snag's three files loaded, then restores _G.
+local function withGame(fn, o)
+  o = o or {}
+  local world = { frames = {}, chat = {}, printed = {}, setHandler = 0 }
+  local function stub(kind, parent)
+    local f = { kind = kind, parent = parent, shown = false, focus = false, scripts = {}, events = {} }
+    function f:Show() self.shown = true end
+    function f:Hide()
+      self.shown = false
+      if self.scripts.OnHide then self.scripts.OnHide(self) end
+    end
+    function f:IsShown() return self.shown end
+    function f:SetScript(name, fn2) self.scripts[name] = fn2 end
+    function f:RegisterEvent(e) self.events[e] = true end
+    function f:UnregisterEvent(e) self.events[e] = nil end
+    function f:SetFocus() self.focus = true end
+    function f:ClearFocus() self.focus = false end
+    function f:SetText(t) self.textValue = t end
+    function f:CreateFontString() return stub("FontString", self) end
+    world.frames[#world.frames + 1] = f
+    return setmetatable(f, { __index = function() return function() end end })
+  end
+  local function meta(folder, key)
+    for _, a in ipairs(world.addons) do if a[1] == folder then return a[2][key] end end
+  end
+  world.addons = o.addons or ADDONS
+  local G = {
+    geterrorhandler = function() return function() end end,
+    seterrorhandler = function(h) world.handler = h; world.setHandler = world.setHandler + 1 end,
+    debugstack = function() return "" end,
+    bit = bit, print = function(m) world.printed[#world.printed + 1] = m end,
+    InCombatLockdown = function() return world.combat end,
+    BugGrabber = false, EventRegistry = false, issecretvalue = false,
+    UnitName = function() return "Bob" end,
+    GetRealmName = function() return "Stormrage" end, GetNormalizedRealmName = function() return "Stormrage" end,
+    C_AddOns = {
+      GetNumAddOns = function() return #world.addons end,
+      GetAddOnInfo = function(i) return world.addons[i][1] end,
+      GetAddOnMetadata = meta,
+    },
+    GetAddOnMetadata = false, GetNumAddOns = false, GetAddOnInfo = false,
+    GetBuildInfo = function() return "12.0.7", "65000", "x", 120107 end,
+    WOW_PROJECT_ID = 1, GetLocale = function() return "enUS" end, time = function() return 1764650000 end,
+    C_Timer = { NewTicker = function() end },
+    CreateFrame = function(kind, _, parent) return stub(kind, parent) end,
+    UIParent = {}, BackdropTemplateMixin = false, ChatFontNormal = {},
+    DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) world.chat[#world.chat + 1] = m end },
+    SlashCmdList = {}, SLASH_SNAG1 = false, SnagDB = o.SnagDB or false,
+  }
+  local saved = {}
+  for k, v in pairs(G) do saved[k] = _G[k]; if v == false then _G[k] = nil else _G[k] = v end end
+  local ok, err = pcall(function()
+    local ns = {}
+    load_addon(ns, "Snag/Core.lua")
+    load_addon(ns, "Snag/Snag.lua")
+    load_addon(ns, "Snag/Init.lua")
+    world.ns = ns
+    for _, f in ipairs(world.frames) do if f.events.ADDON_LOADED then world.init = f end end
+    function world.fire(event, ...)
+      for _, f in ipairs(world.frames) do
+        if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+      end
+    end
+    fn(world)
+  end)
+  for k in pairs(G) do _G[k] = saved[k] end
+  if not ok then error(err, 0) end
+end
+
+test("init: SnagDB defaults, and an existing SnagDB keeps its values", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    eq(SnagDB.dev, false); eq(SnagDB.quiet, false); eq(SnagDB.recent, {})
+  end)
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    eq(SnagDB.dev, true); eq(SnagDB.quiet, true); eq(SnagDB.recent, { "x" })
+  end, { SnagDB = { dev = true, quiet = true, recent = { "x" } } })
+end)
+
+test("init: starts at Snag's own ADDON_LOADED, before PLAYER_LOGIN; other addons' loads do nothing", function()
+  withGame(function(w)
+    truthy(w.init, "Init registered ADDON_LOADED at load")
+    w.fire("ADDON_LOADED", "Drink")
+    eq(w.setHandler, 0)
+    eq(SnagDB, nil)
+    w.fire("ADDON_LOADED", "Snag")
+    eq(w.setHandler, 1)
+    truthy(w.ns.reporter, "reporter started")
+    w.fire("ADDON_LOADED", "Drink")
+    eq(w.setHandler, 1)
+  end)
+end)
+
+test("init: only addons whose X-Snag trims to 1 take part, with their TOC versions", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    eq(w.ns.reporter.folders, { "Drink", "ZeldaLoot_Classic", "Snag" })
+    eq(w.ns.reporter.versions, { Drink = "1.2.0", ZeldaLoot_Classic = "2.4.0", Snag = "0" })
+    w.handler("Interface/AddOns/Other/O.lua:1: x")
+    w.handler("Interface/AddOns/ZeldaLoot_Classic/Z.lua:1: x")
+    eq(#SnagDB.recent, 1)
+    eq(field(SnagDB.recent[1], "version"), "2.4.0")
+  end)
+end)
+
+test("init: PLAYER_LOGIN reads the addon list again", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    w.addons[#w.addons + 1] = { "Late", { ["X-Snag"] = "1", Version = "3" } }
+    w.fire("PLAYER_LOGIN")
+    eq(w.ns.reporter.versions.Late, "3")
+  end, { addons = { { "Drink", { ["X-Snag"] = "1", Version = "1.2.0" } } } })
+end)
+
+test("init: /snag replies in chat with the [Snag] prefix", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    eq(SLASH_SNAG1, "/snag")
+    SlashCmdList.SNAG("")
+    eq(w.chat, { "[Snag] No errors captured." })
+  end)
+end)
+
+test("init: the chat line prints, and the copy box hides and lets go of the keyboard in combat", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    w.handler("Interface/AddOns/Drink/Logic.lua:88: x")
+    eq(w.printed, { "[Snag] Drink hit an error. Type /snag to copy the report." })
+    SlashCmdList.SNAG("")
+    local copy
+    for _, f in ipairs(w.frames) do if rawget(f, "box") then copy = f end end
+    truthy(copy and copy.shown and copy.box.focus, "copy box open and focused")
+    w.combat = true
+    w.fire("PLAYER_REGEN_DISABLED")
+    eq(copy.shown, false)
+    eq(copy.box.focus, false)
+  end)
+end)

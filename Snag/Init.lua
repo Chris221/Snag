@@ -1,0 +1,32 @@
+-- Starts Snag at its own ADDON_LOADED: addons that list Snag in OptionalDeps load after it, so
+-- errors raised while they load are caught too. The only file that touches WoW globals at load.
+local ADDON, ns = ...
+
+local function say(msg)
+  DEFAULT_CHAT_FRAME:AddMessage("[Snag] " .. msg)
+end
+
+local frame = CreateFrame("Frame")
+frame:RegisterEvent("ADDON_LOADED")
+frame:SetScript("OnEvent", function(self, event, name)
+  if event == "ADDON_LOADED" then
+    if name ~= ADDON then return end
+    self:UnregisterEvent("ADDON_LOADED")
+    local ok, err = pcall(function()
+      if type(SnagDB) ~= "table" then SnagDB = {} end
+      if SnagDB.dev == nil then SnagDB.dev = false end
+      if SnagDB.quiet == nil then SnagDB.quiet = false end
+      if type(SnagDB.recent) ~= "table" then SnagDB.recent = {} end
+      ns.reporter = ns.Snag.Start({ state = function() return SnagDB end })
+      SLASH_SNAG1 = "/snag"
+      -- Not guarded: /snag crash raises its test error here on purpose.
+      SlashCmdList.SNAG = function(msg) ns.reporter:HandleSlash(msg, say) end
+      self:RegisterEvent("PLAYER_LOGIN")
+    end)
+    if not ok then pcall(say, "couldn't start: " .. tostring(err)) end
+  elseif event == "PLAYER_LOGIN" then
+    self:UnregisterEvent("PLAYER_LOGIN")
+    -- Metadata is readable before an addon loads; this second read only catches late changes.
+    if ns.reporter then ns.reporter:discover() end
+  end
+end)
