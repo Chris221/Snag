@@ -145,7 +145,7 @@ Snag opts itself in (`## X-Snag: 1` in its own TOC), so bugs in Snag are reporte
 ```
 Snag/                 the addon folder (what ships)
   Snag_Mainline.toc  Snag_Mists.toc  Snag_Cata.toc  Snag_Wrath.toc  Snag_TBC.toc  Snag_Vanilla.toc
-  Snag_Forever.toc     (the Forever client loads _Forever; QuestieDB ships only that suffix)
+  Snag_Camelot.toc     (WoW Forever: the client loads _Camelot, as GTFO shows, and it is the only Forever suffix the BigWigs packager reads)
   Snag.toc             (fallback for a client no suffix matches; mirrors Mainline)
   Core.lua             (today's BugReportCore.lua, renamed)
   Snag.lua             (today's BugReport.lua, reworked for many addons)
@@ -168,7 +168,7 @@ the CurseForge/Wago/WoWI project IDs once Chris creates the projects.
   `CF_API_TOKEN`, `WAGO_API_TOKEN`, `WOWI_API_TOKEN`.
 - **update-interface.yml:** daily `p3lim/toc-interface-updater@v4` over the per-game TOCs, then
   `peter-evans/create-pull-request`. The updater's Forever rule matches no `.toc` filename, so keep
-  ZeldaLoot's correction step for `Snag_Forever.toc`: restore it, read WoW Forever's version from
+  ZeldaLoot's correction step for `Snag_Camelot.toc`: restore it, read WoW Forever's version from
   `us.patch.battle.net:1119/wowf/versions`, and leave the file unchanged if that fails. The fallback
   `Snag.toc` has no suffix and gets retail versions, which is what it mirrors.
 - **build.js:** local zip of `Snag/` plus `release.json`, as Drink's.

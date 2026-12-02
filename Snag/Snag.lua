@@ -24,11 +24,17 @@ Reporter.__index = Reporter
 
 local buildRealEnv -- defined at the bottom
 
--- Print once, then stay quiet: a broken reporter must never spam chat or recurse.
+-- Print once, then stay quiet: a broken reporter must never spam chat or recurse. The error also
+-- goes to the game's error handler once, so a bug in Snag is reported like any other (failed is
+-- set first, so a second failure on that path returns here).
 function Reporter:fail(err)
   if self.failed then return end
   self.failed = true
   pcall(function() self.env.print("[Snag] internal error: " .. tostring(err)) end)
+  pcall(function()
+    local handler = self.env.geterrorhandler()
+    if handler then handler(err) end
+  end)
 end
 
 -- Run self:fn(...) so that nothing it raises escapes.

@@ -780,3 +780,13 @@ test("snag: slash replies leave the [Snag] prefix to the caller", function()
   r:HandleSlash("clear", say)
   eq(said[3], "Saved reports cleared.")
 end)
+
+-- The spec reports bugs in Snag like any other: an internal failure goes to the game's error
+-- handler once (Snag's own handler then saves it as a Snag report), besides the one chat line.
+test("snag: an internal error goes to the error handler once", function()
+  local r, env = start({ env = { combatThrows = true } })
+  pcall(r.Capture, r, OWN, "")
+  pcall(r.Capture, r, "Interface/AddOns/Drink/B.lua:1: second", "")
+  eq(#env.prevCalls, 1)
+  truthy(tostring(env.prevCalls[1][1]):find("frame API missing", 1, true), "the internal error")
+end)

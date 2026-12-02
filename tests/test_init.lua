@@ -170,3 +170,13 @@ test("init: the chat line prints, and the copy box hides and lets go of the keyb
     eq(copy.box.focus, false)
   end)
 end)
+
+-- The BigWigs packager maps a TOC to a game by its suffix, and reads WoW Forever only from
+-- _Camelot (a _Forever file would ship without Forever listed on CurseForge and Wago).
+test("init: every TOC carries a suffix the packager reads", function()
+  local function exists(p) local f = io.open(p, "rb"); if f then f:close() end; return f ~= nil end
+  for _, s in ipairs({ "", "_Mainline", "_Camelot", "_Mists", "_Cata", "_Wrath", "_TBC", "_Vanilla" }) do
+    truthy(exists("Snag/Snag" .. s .. ".toc"), "missing Snag/Snag" .. s .. ".toc")
+  end
+  truthy(not exists("Snag/Snag_Forever.toc"), "Snag_Forever.toc is not a packager suffix; use _Camelot")
+end)
