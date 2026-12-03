@@ -71,8 +71,9 @@ local function withGame(fn, o)
       GetNumAddOns = function() return #world.addons end,
       GetAddOnInfo = function(i) return world.addons[i][1] end,
       GetAddOnMetadata = meta,
+      IsAddOnLoaded = function(folder) return not (world.notLoaded and world.notLoaded[folder]) end,
     },
-    GetAddOnMetadata = false, GetNumAddOns = false, GetAddOnInfo = false,
+    GetAddOnMetadata = false, GetNumAddOns = false, GetAddOnInfo = false, IsAddOnLoaded = false,
     GetBuildInfo = function() return "12.0.7", "65000", "x", 120107 end,
     WOW_PROJECT_ID = 1, GetLocale = function() return "enUS" end, time = function() return 1764650000 end,
     C_Timer = { NewTicker = function() end },
@@ -135,6 +136,15 @@ test("init: only addons whose X-Snag trims to 1 take part, with their TOC versio
     w.handler("Interface/AddOns/ZeldaLoot_Classic/Z.lua:1: x")
     eq(#SnagDB.recent, 1)
     eq(field(SnagDB.recent[1], "version"), "2.4.0")
+  end)
+end)
+
+test("init: /snag addons reads loaded state from the game", function()
+  withGame(function(w)
+    w.notLoaded = { ZeldaLoot_Classic = true }
+    w.fire("ADDON_LOADED", "Snag")
+    SlashCmdList.SNAG("addons")
+    eq(w.chat[#w.chat], "|cffff7a3c[Snag]|r Snag, reporting for 2 addons: Drink 1.2.0, ZeldaLoot_Classic 2.4.0 (not loaded)")
   end)
 end)
 

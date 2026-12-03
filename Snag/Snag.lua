@@ -383,6 +383,31 @@ function Reporter:show(say)
   end
 end
 
+-- "Snag 1.0.3", read from Snag's own TOC; plain "Snag" when it has none (readAddons stores "0").
+function Reporter:selfName()
+  local v = self.versions.Snag
+  return (v and v ~= "0") and ("Snag " .. v) or "Snag"
+end
+
+-- The addons that use Snag, with their versions. Snag reports its own errors too, but players
+-- asking "which addons" mean the others. An installed addon that is turned off is listed as such:
+-- its errors can't happen until it loads.
+function Reporter:listAddons(say)
+  local names = {}
+  for _, folder in ipairs(self.folders) do
+    if folder ~= "Snag" then
+      local loaded = not self.env.loaded or self.env.loaded(folder)
+      names[#names + 1] = folder .. " " .. self.versions[folder] .. (loaded and "" or " (not loaded)")
+    end
+  end
+  if #names == 0 then
+    say(self:selfName() .. ". No addons use Snag yet.")
+  else
+    say(string.format("%s, reporting for %d addon%s: %s", self:selfName(), #names, #names == 1 and "" or "s",
+      table.concat(names, ", ")))
+  end
+end
+
 -- Replies go through say, which adds the "[Snag] " prefix in game. Returns true when the caller
 -- should raise the test error.
 function Reporter:runSlash(args, say)
@@ -390,6 +415,8 @@ function Reporter:runSlash(args, say)
   local st = self:state()
   if cmd == "" or cmd == "show" then
     self:show(say)
+  elseif cmd == "addons" then
+    self:listAddons(say)
   elseif cmd == "quiet" then
     st.quiet = not st.quiet
     say(st.quiet and "Chat lines off: /snag still copies reports." or "Chat lines on.")
@@ -403,7 +430,8 @@ function Reporter:runSlash(args, say)
     if st.dev then return true end
     say("Turn on /snag dev first.")
   else
-    say("Usage: /snag [show | quiet | dev | clear | crash]")
+    -- "help" and anything unknown.
+    say(self:selfName() .. ". Usage: /snag [show | addons | quiet | dev | clear | crash | help]")
   end
   return false
 end
@@ -484,6 +512,11 @@ function buildRealEnv()
       end
     end
     return list
+  end
+  function env.loaded(folder)
+    local isLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+    if not isLoaded then return true end
+    return isLoaded(folder) and true or false
   end
   function env.interface() return (select(4, GetBuildInfo())) end
   function env.build()

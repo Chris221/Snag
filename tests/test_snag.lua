@@ -142,6 +142,7 @@ local function fakeEnv(o)
     return env.addonList or { { folder = "Drink", version = "1.2.0" }, { folder = "ZeldaLoot_Classic", version = "2.4.0" },
       { folder = "Snag", version = "1.0.0" } }
   end
+  function env.loaded(folder) return not (env.notLoaded and env.notLoaded[folder]) end
   function env.interface() return 120107 end
   function env.build() return "12.0.7.65000" end
   function env.projectId() return 1 end
@@ -764,7 +765,41 @@ test("snag: quiet, dev, clear, crash, usage", function()
   truthy(not ok and tostring(err):find("Snag test error", 1, true))
   r:Capture("Interface/AddOns/Drink/A.lua:1: a", "")
   r:HandleSlash("clear", say); eq(#st.recent, 0)
-  r:HandleSlash("nope", say); eq(said[#said], "Usage: /snag [show | quiet | dev | clear | crash]")
+  r:HandleSlash("nope", say); eq(said[#said], "Snag 1.0.0. Usage: /snag [show | addons | quiet | dev | clear | crash | help]")
+  r:HandleSlash("help", say); eq(said[#said], "Snag 1.0.0. Usage: /snag [show | addons | quiet | dev | clear | crash | help]")
+end)
+
+test("snag: /snag addons lists the addons that use Snag, with versions, not Snag itself", function()
+  local r = start()
+  local said, say = sayer()
+  r:HandleSlash("addons", say)
+  eq(said, { "Snag 1.0.0, reporting for 2 addons: Drink 1.2.0, ZeldaLoot_Classic 2.4.0" })
+end)
+
+test("snag: /snag addons marks addons that are installed but not loaded", function()
+  local r = start({ env = { notLoaded = { ZeldaLoot_Classic = true } } })
+  local said, say = sayer()
+  r:HandleSlash("addons", say)
+  eq(said, { "Snag 1.0.0, reporting for 2 addons: Drink 1.2.0, ZeldaLoot_Classic 2.4.0 (not loaded)" })
+end)
+
+test("snag: /snag addons with one addon, and with none", function()
+  local r = start({ env = { addonList = { { folder = "Drink", version = "1.2.0" }, { folder = "Snag", version = "1.0.0" } } } })
+  local said, say = sayer()
+  r:HandleSlash("addons", say)
+  eq(said, { "Snag 1.0.0, reporting for 1 addon: Drink 1.2.0" })
+  r = start({ env = { addonList = { { folder = "Snag", version = "1.0.0" } } } })
+  said, say = sayer()
+  r:HandleSlash("addons", say)
+  eq(said, { "Snag 1.0.0. No addons use Snag yet." })
+end)
+
+test("snag: without its own version (TOC unread), the lines leave it out", function()
+  local r = start({ env = { addonList = { { folder = "Drink", version = "1.2.0" } } } })
+  local said, say = sayer()
+  r:HandleSlash("addons", say)
+  r:HandleSlash("help", say)
+  eq(said, { "Snag, reporting for 1 addon: Drink 1.2.0", "Snag. Usage: /snag [show | addons | quiet | dev | clear | crash | help]" })
 end)
 
 test("snag: Clear in the copy box empties the saved reports, closes the box and says so", function()
