@@ -46,17 +46,32 @@ jobs:
         with:
           fetch-depth: 0
 
+      # A release commit pushed together with its v* tag: the packager sees the tag, prints
+      # "Found future tag ..., not packaging." and makes no zip. release.yml packages that tag,
+      # so the dry run skips it.
+      - name: Is this commit a release?
+        id: tag
+        run: |
+          if tag=$(git describe --exact-match --tags --match 'v*' HEAD 2>/dev/null); then
+            echo "Tagged $tag: release.yml packages it, so the dry run is skipped."
+            echo "tagged=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Release notes
+        if: steps.tag.outputs.tagged != 'true'
         run: bash tools/release-notes.sh
 
       - uses: BigWigsMods/packager@v2
+        if: steps.tag.outputs.tagged != 'true'
         with:
           args: -d
 
       - name: Show the zip's contents
+        if: steps.tag.outputs.tagged != 'true'
         run: unzip -l .release/*.zip
 
       - uses: actions/upload-artifact@v7
+        if: steps.tag.outputs.tagged != 'true'
         with:
           name: snag-packaged
           path: .release/*.zip
