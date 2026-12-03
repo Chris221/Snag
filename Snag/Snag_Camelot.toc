@@ -2,7 +2,7 @@
 ## Title: |cffff7a3cSnag|r
 ## Notes: Catches errors in addons that use it and gives you one report to paste at bugs.chrissiena.com.
 ## Author: Chris221221
-## Version: 1.0.1
+## Version: 1.0.2
 ## IconTexture: Interface\AddOns\Snag\Media\icon
 ## X-Snag: 1
 ## X-License: GNU GPL v3
