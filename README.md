@@ -48,6 +48,10 @@ The site only takes reports from addons on its allowed list. Ask for access at
 [bugs.chrissiena.com/request](https://bugs.chrissiena.com/request) and you can add your own addons.
 On CurseForge, mark Snag as a Required Dependency so addon managers install it.
 
+Once you have access, you can make your addon's bug list public at
+`bugs.chrissiena.com/addon/YourAddon` and add a "bugs: N open" badge to your README. Only bugs
+reported from more than one network appear there.
+
 ## Development
 
 - Tests: `lua tests/run.lua` (Lua 5.4; the game runs Lua 5.1).
