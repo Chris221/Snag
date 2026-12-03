@@ -148,9 +148,10 @@ local function fakeEnv(o)
   function env.projectId() return 1 end
   function env.locale() return "enUS" end
   function env.time() return env.clock end
-  function env.showCopy(text, hint, onClear)
-    env.copies[#env.copies + 1] = { text = text, hint = hint, onClear = onClear }
+  function env.showCopy(text, hint, onClear, details)
+    env.copies[#env.copies + 1] = { text = text, hint = hint, onClear = onClear, details = details }
   end
+  function env.date(t) return "at " .. t end
   function env.hideCopy() env.copyHides = env.copyHides + 1 end
   function env.print(msg) env.printed[#env.printed + 1] = msg end
   function env.ticker(seconds, fn) env.tickers[#env.tickers + 1] = { seconds = seconds, fn = fn } end
@@ -752,6 +753,19 @@ test("snag: /snag copies every saved report; hints; empty", function()
   r:HandleSlash("show", say)
   eq(env.copies[2].hint, "Press Ctrl+C, then paste them all at bugs.chrissiena.com")
   eq(select(2, env.copies[2].text:gsub("\n", "")), 1)
+end)
+
+test("snag: /snag hands the copy box a readable Details view of the same reports", function()
+  local r, env, st, ns = start()
+  r:Capture("Interface/AddOns/Drink/A.lua:1: a", "")
+  r:Capture("Interface/AddOns/ZeldaLoot_Classic/Z.lua:1: z", "")
+  r:HandleSlash("", function() end)
+  local copy = env.copies[#env.copies]
+  local reports = {}
+  for line in (copy.text .. "\n"):gmatch("(.-)\n") do reports[#reports + 1] = line end
+  eq(copy.details, ns.Core.details(reports, env.date))
+  truthy(copy.details:find("at 1764650000", 1, true), "times come from env.date")
+  truthy(copy.details:find("Drink/A.lua:1: a", 1, true))
 end)
 
 test("snag: quiet, dev, clear, crash, usage", function()

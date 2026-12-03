@@ -13,6 +13,7 @@ Snag.TAG = TAG
 local HINT = "Press Ctrl+C, then paste it at bugs.chrissiena.com"
 local HINT_ALL = "Press Ctrl+C, then paste them all at bugs.chrissiena.com"
 local COPIED = "Copied. Paste at bugs.chrissiena.com, then click Clear."
+local DETAILS_HINT = "What went wrong. Click Report to copy it."
 local LINE = TAG .. " %s hit an error. Type /snag to copy the report."
 local MAX_RECENT = 5 -- also the most the site takes in one paste
 local POLL_SECONDS = 5
@@ -224,8 +225,8 @@ function Reporter:onCombat()
 end
 
 -- The copy box's Clear button: the player has pasted the reports, so they go.
-function Reporter:showCopy(report, hint)
-  self.env.showCopy(report, hint or HINT, function() self:guard(Reporter.clearFromBox) end)
+function Reporter:showCopy(report, hint, details)
+  self.env.showCopy(report, hint or HINT, function() self:guard(Reporter.clearFromBox) end, details)
 end
 
 function Reporter:clear()
@@ -374,10 +375,11 @@ function Reporter:show(say)
   for i = 1, math.min(#st.recent, MAX_RECENT) do
     if type(st.recent[i]) == "string" then reports[#reports + 1] = st.recent[i] end
   end
+  local details = #reports > 0 and Core.details(reports, self.env.date) or nil
   if #reports > 1 then
-    self:showCopy(table.concat(reports, "\n"), HINT_ALL)
+    self:showCopy(table.concat(reports, "\n"), HINT_ALL, details)
   elseif reports[1] then
-    self:showCopy(reports[1])
+    self:showCopy(reports[1], nil, details)
   else
     say("No errors captured.")
   end
@@ -526,6 +528,8 @@ function buildRealEnv()
   function env.projectId() return WOW_PROJECT_ID end
   function env.locale() return GetLocale() end
   function env.time() return time() end
+  -- A report's time on the player's own clock, for the Details view.
+  function env.date(t) return date and date("%Y-%m-%d %H:%M", t) or nil end
   function env.ticker(seconds, fn) return C_Timer.NewTicker(seconds, fn) end
 
   function env.registerEvent(event, fn)
@@ -563,9 +567,9 @@ function buildRealEnv()
     return f
   end
 
-  function env.showCopy(text, hint, onClear)
+  function env.showCopy(text, hint, onClear, details)
     if not copyFrame then
-      local f = panel(460, 196)
+      local f = panel(520, 260)
       f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
       f.hint:SetPoint("TOP", f, "TOP", 0, -22)
       local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
@@ -584,7 +588,7 @@ function buildRealEnv()
       box:SetMaxLetters(0)
       box:SetAutoFocus(false)
       box:SetFontObject(ChatFontNormal)
-      box:SetWidth(400)
+      box:SetWidth(456)
       box:SetScript("OnEscapePressed", function() f:Hide() end)
       -- Read-only: typing puts the report back and re-selects it.
       box:SetScript("OnTextChanged", function(b, userInput)
@@ -600,16 +604,61 @@ function buildRealEnv()
       end)
       scroll:SetScrollChild(box)
       f:SetScript("OnHide", function() box:ClearFocus() end)
-      f.box = box
+      f.box, f.scroll = box, scroll
+
+      -- Details: the same reports as colored text, in a plain FontString so the colors show and
+      -- the copy box keeps the exact report string for Ctrl+C.
+      local detailsScroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+      detailsScroll:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -44)
+      detailsScroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 44)
+      local holder = CreateFrame("Frame", nil, detailsScroll)
+      holder:SetSize(456, 1)
+      local detailsText = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+      detailsText:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+      detailsText:SetWidth(456)
+      detailsText:SetJustifyH("LEFT")
+      detailsText:SetJustifyV("TOP")
+      detailsText:SetSpacing(3)
+      detailsScroll:SetScrollChild(holder)
+      detailsScroll:Hide()
+      f.detailsScroll, f.detailsText, f.detailsHolder = detailsScroll, detailsText, holder
+
+      local detailsButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+      detailsButton:SetSize(96, 22)
+      detailsButton:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 16)
+      detailsButton:SetScript("OnClick", function() f.showDetails(not f.detailsShown) end)
+      f.detailsButton = detailsButton
+
+      -- Details on: read it. Off: the report, selected and ready to copy.
+      function f.showDetails(on)
+        f.detailsShown = on
+        if on then
+          box:ClearFocus()
+          scroll:Hide()
+          holder:SetHeight(math.max(1, detailsText:GetStringHeight() or 0))
+          detailsScroll:Show()
+          detailsScroll:SetVerticalScroll(0)
+          detailsButton:SetText("Report")
+          f.hint:SetText(DETAILS_HINT)
+        else
+          detailsScroll:Hide()
+          scroll:Show()
+          detailsButton:SetText("Details")
+          f.hint:SetText(f.baseHint)
+          box:SetFocus()
+          box:HighlightText()
+        end
+      end
       copyFrame = f
     end
     copyFrame.report = text
     copyFrame.onClear = onClear
-    copyFrame.hint:SetText(hint)
+    copyFrame.baseHint = hint
+    copyFrame.detailsText:SetText(details or "")
+    if details then copyFrame.detailsButton:Show() else copyFrame.detailsButton:Hide() end
     copyFrame:Show()
     copyFrame.box:SetText(text)
-    copyFrame.box:SetFocus()
-    copyFrame.box:HighlightText()
+    copyFrame.showDetails(false)
   end
 
   -- Clear focus first: an open EditBox keeps the keyboard and eats keybinds.

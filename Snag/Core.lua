@@ -290,3 +290,53 @@ function Core.encode(f, bit)
   local payload = table.concat(header, "\n") .. "\n\n" .. stack
   return Core.PREFIX .. Core.base64(payload) .. ":" .. Core.crc32(payload, bit)
 end
+
+-- The copy box's Details view: saved reports as colored text to read in game. The addon in gold,
+-- version, count and time in grey, the message in red and the first stack lines in grey.
+local GOLD, GREY, RED = "|cffffd100", "|cff9d9d9d", "|cffff6b6b"
+local DETAIL_FRAMES = 6
+
+-- "Interface/AddOns/" says nothing in game; a "|" would start a color code or texture.
+local function readable(s)
+  s = s:gsub('%[string "@Interface[/\\]AddOns[/\\]([^"]*)"%]', "%1")
+  s = s:gsub("Interface[/\\]AddOns[/\\]", "")
+  return (s:gsub("|", "||"))
+end
+
+local function detailOf(report, when)
+  local header, stack = decodeReport(report)
+  if not header then return GREY .. "(unreadable report)|r" end
+  local f = {}
+  for line in (header .. "\n"):gmatch("(.-)\n") do
+    local k, v = line:match("^(%w+)=(.*)$")
+    if k then f[k] = v end
+  end
+  local meta = { readable(f.version or "?") }
+  local count = tonumber(f.count)
+  if count and count > 1 then meta[#meta + 1] = "×" .. count end
+  local at = when and tonumber(f.time) and when(tonumber(f.time))
+  if at then meta[#meta + 1] = at end
+  if f.dev == "1" then meta[#meta + 1] = "test" end
+  local lines = {
+    GOLD .. readable(f.addon or "?") .. "|r " .. GREY .. table.concat(meta, " · ") .. "|r",
+    RED .. readable(f.message or "") .. "|r",
+  }
+  local frames = {}
+  for line in (stack .. "\n"):gmatch("(.-)\n") do
+    if line ~= "" then frames[#frames + 1] = line end
+  end
+  for i = 1, math.min(#frames, DETAIL_FRAMES) do
+    lines[#lines + 1] = GREY .. "   " .. readable(frames[i]) .. "|r"
+  end
+  if #frames > DETAIL_FRAMES then
+    lines[#lines + 1] = GREY .. "   ...and " .. (#frames - DETAIL_FRAMES) .. " more|r"
+  end
+  return table.concat(lines, "\n")
+end
+
+-- when(t) turns a report's unix time into local text, or nil to leave the time out.
+function Core.details(reports, when)
+  local out = {}
+  for i, report in ipairs(reports) do out[i] = detailOf(report, when) end
+  return table.concat(out, "\n\n")
+end

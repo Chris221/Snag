@@ -251,3 +251,48 @@ test("reportGroup groups the shared fixture exactly as the site does", function(
   eq(C.reportGroup("not a report"), nil)
   eq(C.reportGroup(nil), nil)
 end)
+
+-- The copy box's Details view: each saved report as colored text a player can read.
+local GOLD, GREY, RED = "|cffffd100", "|cff9d9d9d", "|cffff6b6b"
+local function when(t) return t == 1764650000 and "2025-12-02 04:33" or nil end
+
+test("details: a report reads as addon, version, time, message and stack, paths trimmed", function()
+  eq(C.details({ GOLDEN_DRINK }, when), table.concat({
+    GOLD .. "Drink|r " .. GREY .. "1.2.0 · 2025-12-02 04:33|r",
+    RED .. "Drink/Logic.lua:88: attempt to index a nil value (local 'x')|r",
+    GREY .. "   Drink/Logic.lua:88: in function 'ManaPercent'|r",
+    GREY .. "   Drink/Controller.lua:120: in function <Drink/Controller.lua:110>|r",
+  }, "\n"))
+end)
+
+test("details: several reports, a count, no stack, no clock", function()
+  eq(C.details({ GOLDEN_DRINK, GOLDEN_ZL_BLOCKED }, nil), table.concat({
+    GOLD .. "Drink|r " .. GREY .. "1.2.0|r",
+    RED .. "Drink/Logic.lua:88: attempt to index a nil value (local 'x')|r",
+    GREY .. "   Drink/Logic.lua:88: in function 'ManaPercent'|r",
+    GREY .. "   Drink/Controller.lua:120: in function <Drink/Controller.lua:110>|r",
+    "",
+    GOLD .. "ZeldaLoot_Classic|r " .. GREY .. "2.4.0 · ×2|r",
+    RED .. "[ADDON_ACTION_BLOCKED] AddOn 'ZeldaLoot_Classic' tried to call the protected function 'CastSpellByName'.|r",
+  }, "\n"))
+end)
+
+test("details: pipes can't start a color code, dev reports say test, long stacks are cut", function()
+  local frames = {}
+  for i = 1, 9 do frames[i] = "Interface/AddOns/Drink/A.lua:" .. i .. ": in function 'f'" end
+  local report = C.encode({
+    addon = "Drink", version = "1|r", interface = 1, build = "1", flavor = "retail", locale = "enUS",
+    count = 1, time = 0, dev = true, message = "bad |cffff0000value|r", stack = table.concat(frames, "\n"),
+  }, bit)
+  local lines = {}
+  for line in (C.details({ report }, when) .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
+  eq(lines[1], GOLD .. "Drink|r " .. GREY .. "1||r · test|r")
+  eq(lines[2], RED .. "bad ||cffff0000value||r|r")
+  eq(#lines, 2 + 6 + 1)
+  eq(lines[8], GREY .. "   Drink/A.lua:6: in function 'f'|r")
+  eq(lines[9], GREY .. "   ...and 3 more|r")
+end)
+
+test("details: something that isn't a report says so", function()
+  eq(C.details({ "not a report" }, when), GREY .. "(unreadable report)|r")
+end)
