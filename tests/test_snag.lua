@@ -1,7 +1,7 @@
 -- Snag's reporter: capture paths, ownership across addons, dedupe, chat line and slash, against a fake env.
 local bit = dofile("tests/bit_shim.lua")
 
-local HINT = "Press Ctrl+C, then paste it at chrissiena.com/bugs"
+local HINT = "Press Ctrl+C, then paste it at bugs.chrissiena.com"
 local OWN = "Interface/AddOns/Drink/Logic.lua:88: attempt to index a nil value"
 local FOREIGN = "Interface/AddOns/Other/Thing.lua:12: boom"
 
@@ -454,7 +454,7 @@ test("snag: show copies every saved report, one per line", function()
   local copy = env.copies[#env.copies]
   eq({ text = copy.text, hint = copy.hint }, {
     text = st.recent[1] .. "\n" .. st.recent[2] .. "\n" .. st.recent[3],
-    hint = "Press Ctrl+C, then paste them all at chrissiena.com/bugs",
+    hint = "Press Ctrl+C, then paste them all at bugs.chrissiena.com",
   })
 end)
 
@@ -746,10 +746,10 @@ test("snag: /snag copies every saved report; hints; empty", function()
   local said, say = sayer()
   r:HandleSlash("", say); eq(said, { "No errors captured." })
   r:Capture("Interface/AddOns/Drink/A.lua:1: a", "")
-  r:HandleSlash("", say); eq(env.copies[1].hint, "Press Ctrl+C, then paste it at chrissiena.com/bugs")
+  r:HandleSlash("", say); eq(env.copies[1].hint, "Press Ctrl+C, then paste it at bugs.chrissiena.com")
   r:Capture("Interface/AddOns/ZeldaLoot_Classic/Z.lua:1: z", "")
   r:HandleSlash("show", say)
-  eq(env.copies[2].hint, "Press Ctrl+C, then paste them all at chrissiena.com/bugs")
+  eq(env.copies[2].hint, "Press Ctrl+C, then paste them all at bugs.chrissiena.com")
   eq(select(2, env.copies[2].text:gsub("\n", "")), 1)
 end)
 

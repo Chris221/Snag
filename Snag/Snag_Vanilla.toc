@@ -1,6 +1,6 @@
 ## Interface: 11509
 ## Title: |cffff7a3cSnag|r
-## Notes: Catches errors in addons that use it and gives you one report to paste at chrissiena.com/bugs.
+## Notes: Catches errors in addons that use it and gives you one report to paste at bugs.chrissiena.com.
 ## Author: Chris221221
 ## Version: 1.0.1
 ## IconTexture: Interface\AddOns\Snag\Media\icon

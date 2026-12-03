@@ -3,7 +3,7 @@
 <img src="https://raw.githubusercontent.com/Chris221/Snag/main/Images/icon.png" alt="Snag icon: a fishhook that has caught a green beetle" width="160">
 
 Snag catches Lua errors in the addons that use it and gives you one report to paste at
-[chrissiena.com/bugs](https://chrissiena.com/bugs), so the author hears about the bug.
+[bugs.chrissiena.com](https://bugs.chrissiena.com), so the author hears about the bug.
 
 Nothing is sent anywhere by the addon. Your character and realm names are taken out of every report.
 
@@ -17,7 +17,7 @@ The first time an addon hits an error in a session, one line appears in chat:
 
 | Command | What it does |
 |---|---|
-| `/snag` | Opens the copy box with every saved report (up to 5), one per line. Press Ctrl+C and paste them all at chrissiena.com/bugs, then click Clear so they aren't sent twice. |
+| `/snag` | Opens the copy box with every saved report (up to 5), one per line. Press Ctrl+C and paste them all at bugs.chrissiena.com, then click Clear so they aren't sent twice. |
 | `/snag quiet` | Turns the chat line off (or back on). Errors are still saved for `/snag`. |
 | `/snag clear` | Empties the saved reports. |
 | `/snag dev` | Dev mode: reports are marked as tests and never alert the author. |
@@ -38,7 +38,8 @@ Your addon still loads and works without Snag. With it, Snag catches errors from
 own files (not its embedded `Libs/`) and blocked actions it causes. Each report carries your
 addon's folder name and `## Version`.
 
-The site only takes reports from addons on its allowed list, so ask for yours to be added.
+The site only takes reports from addons on its allowed list. Ask for access at
+[bugs.chrissiena.com/request](https://bugs.chrissiena.com/request) and you can add your own addons.
 On CurseForge, mark Snag as a Required Dependency so addon managers install it.
 
 ## Development
