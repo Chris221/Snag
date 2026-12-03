@@ -27,6 +27,10 @@ The first time an addon hits an error in a session, one line appears in chat:
 
 At most one line per bug and three per session, and nothing during combat.
 
+Want to see what went wrong before you paste? Click **Details** in the copy box. Each saved report
+shows as readable text: the addon and version, how many times it happened and when, the error
+message, and the first lines of the stack. Click **Report** to go back and copy.
+
 ## For addon authors
 
 Add two lines to every one of your addon's TOC files:

@@ -76,6 +76,7 @@ local function withGame(fn, o)
     GetAddOnMetadata = false, GetNumAddOns = false, GetAddOnInfo = false, IsAddOnLoaded = false,
     GetBuildInfo = function() return "12.0.7", "65000", "x", 120107 end,
     WOW_PROJECT_ID = 1, GetLocale = function() return "enUS" end, time = function() return 1764650000 end,
+    date = function(fmt, t) return fmt == "%Y-%m-%d %H:%M" and t == 1764650000 and "2025-12-02 04:33" or "?" end,
     C_Timer = { NewTicker = function() end },
     CreateFrame = function(kind, _, parent) return stub(kind, parent) end,
     UIParent = {}, BackdropTemplateMixin = false, ChatFontNormal = {},
@@ -205,6 +206,39 @@ test("init: Ctrl+C in the copy box points at Clear; Clear empties the reports an
     w.handler("Interface/AddOns/Drink/Logic.lua:90: y")
     SlashCmdList.SNAG("")
     eq(copy.hint.textValue, "Press Ctrl+C, then paste it at bugs.chrissiena.com")
+  end)
+end)
+
+test("init: Details shows the reports as colored text and Report goes back to the copy box", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    w.handler("Interface/AddOns/Drink/Logic.lua:88: x")
+    SlashCmdList.SNAG("")
+    local copy
+    for _, f in ipairs(w.frames) do if rawget(f, "box") then copy = f end end
+    local button = rawget(copy, "detailsButton")
+    truthy(button and button.shown ~= false and button.scripts.OnClick, "the copy box has a Details button")
+    eq(button.textValue, "Details")
+    button.scripts.OnClick(button)
+    truthy(copy.detailsText.textValue:find("|cffffd100Drink|r", 1, true), "the readable text is in the details view")
+    truthy(copy.detailsText.textValue:find("Drink/Logic.lua:88: x", 1, true))
+    truthy(copy.detailsText.textValue:find("· 2025-12-02 04:33|r", 1, true), "the time is on the player's clock")
+    eq(copy.detailsScroll.shown, true)
+    eq(copy.scroll.shown, false)
+    eq(copy.box.focus, false)
+    eq(button.textValue, "Report")
+    eq(copy.hint.textValue, "What went wrong. Click Report to copy it.")
+    button.scripts.OnClick(button)
+    eq(copy.scroll.shown, true)
+    eq(copy.detailsScroll.shown, false)
+    eq(copy.box.focus, true)
+    eq(button.textValue, "Details")
+    eq(copy.hint.textValue, "Press Ctrl+C, then paste it at bugs.chrissiena.com")
+    -- Opening the box again starts on the report.
+    button.scripts.OnClick(button)
+    SlashCmdList.SNAG("")
+    eq(copy.scroll.shown, true)
+    eq(button.textValue, "Details")
   end)
 end)
 

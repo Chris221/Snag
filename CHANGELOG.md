@@ -4,6 +4,8 @@
 ### Changes in 1.0.3
 - `/snag addons` shows Snag's version and lists the addons that use it, with their versions
 - `/snag help` shows Snag's version and lists the commands
+- The copy box has a Details button: it shows each saved report as readable, colored text (addon, version, count, time, message and stack). Report switches back to copy
+- The copy box is a little larger
 
 ### Changes in 1.0.2
 - Reports now go to bugs.chrissiena.com, the bug site's new address. chrissiena.com/bugs still works and sends you there
