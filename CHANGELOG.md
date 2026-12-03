@@ -1,7 +1,7 @@
 # [Snag](https://www.curseforge.com/wow/addons/snag)
 
 ## Changes
-### Unreleased
+### Changes in 1.0.1
 - The copy box has a Clear button: after you paste your reports at chrissiena.com/bugs, click it so they aren't sent again. Pressing Ctrl+C in the box now points at it
 - Snag's name is colored in the addon list and in chat
 
