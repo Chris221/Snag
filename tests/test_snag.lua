@@ -147,7 +147,9 @@ local function fakeEnv(o)
   function env.projectId() return 1 end
   function env.locale() return "enUS" end
   function env.time() return env.clock end
-  function env.showCopy(text, hint) env.copies[#env.copies + 1] = { text = text, hint = hint } end
+  function env.showCopy(text, hint, onClear)
+    env.copies[#env.copies + 1] = { text = text, hint = hint, onClear = onClear }
+  end
   function env.hideCopy() env.copyHides = env.copyHides + 1 end
   function env.print(msg) env.printed[#env.printed + 1] = msg end
   function env.ticker(seconds, fn) env.tickers[#env.tickers + 1] = { seconds = seconds, fn = fn } end
@@ -176,7 +178,9 @@ local function announced(env)
   return lines
 end
 
-local function LINE(folder) return "[Snag] " .. folder .. " hit an error. Type /snag to copy the report." end
+-- "[Snag]" in Snag's color (the ember of its icon), the way Drink colors its name in chat.
+local TAG = "|cffff7a3c[Snag]|r"
+local function LINE(folder) return TAG .. " " .. folder .. " hit an error. Type /snag to copy the report." end
 
 local function sayer()
   local said = {}
@@ -447,7 +451,8 @@ test("snag: show copies every saved report, one per line", function()
   r:Capture("Interface/AddOns/Drink/B.lua:2: second", "")
   r:Capture("Interface/AddOns/Drink/C.lua:3: third", "")
   r:HandleSlash("show", function() end)
-  eq(env.copies[#env.copies], {
+  local copy = env.copies[#env.copies]
+  eq({ text = copy.text, hint = copy.hint }, {
     text = st.recent[1] .. "\n" .. st.recent[2] .. "\n" .. st.recent[3],
     hint = "Press Ctrl+C, then paste them all at chrissiena.com/bugs",
   })
@@ -524,7 +529,7 @@ test("snag: reporter internal error contained", function()
   local ok = pcall(r.Capture, r, OWN, "")
   eq(ok, true)
   eq(#env.printed, 1)
-  eq(env.printed[1]:sub(1, 23), "[Snag] internal error: ")
+  eq(env.printed[1]:sub(1, #TAG + 17), TAG .. " internal error: ")
   eq(#st.recent, 1)
   ok = pcall(r.Capture, r, "Interface/AddOns/Drink/B.lua:1: second", "")
   eq(ok, true)
@@ -760,6 +765,22 @@ test("snag: quiet, dev, clear, crash, usage", function()
   r:Capture("Interface/AddOns/Drink/A.lua:1: a", "")
   r:HandleSlash("clear", say); eq(#st.recent, 0)
   r:HandleSlash("nope", say); eq(said[#said], "Usage: /snag [show | quiet | dev | clear | crash]")
+end)
+
+test("snag: Clear in the copy box empties the saved reports, closes the box and says so", function()
+  local r, env, st = start()
+  r:Capture("Interface/AddOns/Drink/A.lua:1: a", "")
+  r:Capture("Interface/AddOns/ZeldaLoot_Classic/Z.lua:1: z", "")
+  r:HandleSlash("", function() end)
+  local onClear = env.copies[1].onClear
+  truthy(type(onClear) == "function", "the copy box gets a Clear action")
+  onClear()
+  eq(#st.recent, 0)
+  eq(env.copyHides, 1)
+  eq(env.printed[#env.printed], TAG .. " Saved reports cleared.")
+  -- The same error coming back afterwards is saved again.
+  r:Capture("Interface/AddOns/Drink/A.lua:1: a", "")
+  eq(#st.recent, 1)
 end)
 
 test("snag: the copy box hides when combat starts", function()

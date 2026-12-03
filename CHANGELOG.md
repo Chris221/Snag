@@ -1,6 +1,10 @@
 # [Snag](https://www.curseforge.com/wow/addons/snag)
 
 ## Changes
+### Unreleased
+- The copy box has a Clear button: after you paste your reports at chrissiena.com/bugs, click it so they aren't sent again. Pressing Ctrl+C in the box now points at it
+- Snag's name is colored in the addon list and in chat
+
 ### Changes in 1.0.0
 - First release. Snag catches errors in addons that use it (Drink, ZeldaLoot Classic), says so once in chat, and `/snag` copies every saved report at once to paste at chrissiena.com/bugs
 - `/snag quiet` turns the chat line off; `/snag clear` empties the saved reports

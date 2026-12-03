@@ -7,9 +7,13 @@ local Core = ns.Core
 local Snag = {}
 ns.Snag = Snag
 
+-- Snag's name in chat, in the ember of its icon (Drink and ZeldaLoot color theirs too).
+local TAG = "|cffff7a3c[Snag]|r"
+Snag.TAG = TAG
 local HINT = "Press Ctrl+C, then paste it at chrissiena.com/bugs"
 local HINT_ALL = "Press Ctrl+C, then paste them all at chrissiena.com/bugs"
-local LINE = "[Snag] %s hit an error. Type /snag to copy the report."
+local COPIED = "Copied. Paste at chrissiena.com/bugs, then click Clear."
+local LINE = TAG .. " %s hit an error. Type /snag to copy the report."
 local MAX_RECENT = 5 -- also the most the site takes in one paste
 local POLL_SECONDS = 5
 local MAX_LINES = 3 -- chat lines per session
@@ -30,7 +34,7 @@ local buildRealEnv -- defined at the bottom
 function Reporter:fail(err)
   if self.failed then return end
   self.failed = true
-  pcall(function() self.env.print("[Snag] internal error: " .. tostring(err)) end)
+  pcall(function() self.env.print(TAG .. " internal error: " .. tostring(err)) end)
   pcall(function()
     local handler = self.env.geterrorhandler()
     if handler then handler(err) end
@@ -219,8 +223,20 @@ function Reporter:onCombat()
   self.env.hideCopy()
 end
 
+-- The copy box's Clear button: the player has pasted the reports, so they go.
 function Reporter:showCopy(report, hint)
-  self.env.showCopy(report, hint or HINT)
+  self.env.showCopy(report, hint or HINT, function() self:guard(Reporter.clearFromBox) end)
+end
+
+function Reporter:clear()
+  local recent = self:state().recent
+  for i = #recent, 1, -1 do recent[i] = nil end
+end
+
+function Reporter:clearFromBox()
+  self:clear()
+  self.env.hideCopy()
+  self.env.print(TAG .. " Saved reports cleared.")
 end
 
 -- A BugGrabber error object. The same object comes back on every repeat with a higher counter,
@@ -381,7 +397,7 @@ function Reporter:runSlash(args, say)
     st.dev = not st.dev
     say("Dev mode " .. (st.dev and "on" or "off") .. ".")
   elseif cmd == "clear" then
-    for i = #st.recent, 1, -1 do st.recent[i] = nil end
+    self:clear()
     say("Saved reports cleared.")
   elseif cmd == "crash" then
     if st.dev then return true end
@@ -514,16 +530,22 @@ function buildRealEnv()
     return f
   end
 
-  function env.showCopy(text, hint)
+  function env.showCopy(text, hint, onClear)
     if not copyFrame then
-      local f = panel(460, 170)
+      local f = panel(460, 196)
       f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
       f.hint:SetPoint("TOP", f, "TOP", 0, -22)
       local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
       close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
+      local clear = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+      clear:SetSize(96, 22)
+      clear:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 16)
+      clear:SetText("Clear")
+      clear:SetScript("OnClick", function() if f.onClear then f.onClear() end end)
+      f.clear = clear
       local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
       scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -44)
-      scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 18)
+      scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 44)
       local box = CreateFrame("EditBox", nil, scroll)
       box:SetMultiLine(true)
       box:SetMaxLetters(0)
@@ -538,12 +560,18 @@ function buildRealEnv()
           b:HighlightText()
         end
       end)
+      -- Ctrl+C (Cmd+C on a Mac) copies: point the player at Clear for after they paste.
+      box:SetScript("OnKeyDown", function(_, key)
+        local meta = IsMetaKeyDown and IsMetaKeyDown()
+        if key == "C" and (IsControlKeyDown() or meta) then f.hint:SetText(COPIED) end
+      end)
       scroll:SetScrollChild(box)
       f:SetScript("OnHide", function() box:ClearFocus() end)
       f.box = box
       copyFrame = f
     end
     copyFrame.report = text
+    copyFrame.onClear = onClear
     copyFrame.hint:SetText(hint)
     copyFrame:Show()
     copyFrame.box:SetText(text)

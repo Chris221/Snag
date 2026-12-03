@@ -17,7 +17,7 @@ The first time an addon hits an error in a session, one line appears in chat:
 
 | Command | What it does |
 |---|---|
-| `/snag` | Opens the copy box with every saved report (up to 5), one per line. Press Ctrl+C and paste them all at chrissiena.com/bugs. |
+| `/snag` | Opens the copy box with every saved report (up to 5), one per line. Press Ctrl+C and paste them all at chrissiena.com/bugs, then click Clear so they aren't sent twice. |
 | `/snag quiet` | Turns the chat line off (or back on). Errors are still saved for `/snag`. |
 | `/snag clear` | Empties the saved reports. |
 | `/snag dev` | Dev mode: reports are marked as tests and never alert the author. |

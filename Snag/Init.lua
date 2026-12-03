@@ -3,7 +3,7 @@
 local ADDON, ns = ...
 
 local function say(msg)
-  DEFAULT_CHAT_FRAME:AddMessage("[Snag] " .. msg)
+  DEFAULT_CHAT_FRAME:AddMessage(ns.Snag.TAG .. " " .. msg)
 end
 
 local frame = CreateFrame("Frame")

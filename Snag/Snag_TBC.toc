@@ -1,5 +1,5 @@
 ## Interface: 20506
-## Title: Snag
+## Title: |cffff7a3cSnag|r
 ## Notes: Catches errors in addons that use it and gives you one report to paste at chrissiena.com/bugs.
 ## Author: Chris221221
 ## Version: 1.0.0

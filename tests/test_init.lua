@@ -63,6 +63,7 @@ local function withGame(fn, o)
     debugstack = function() return "" end,
     bit = bit, print = function(m) world.printed[#world.printed + 1] = m end,
     InCombatLockdown = function() return world.combat end,
+    IsControlKeyDown = function() return world.ctrl end, IsMetaKeyDown = false,
     BugGrabber = false, EventRegistry = false, issecretvalue = false,
     UnitName = function() return "Bob" end,
     GetRealmName = function() return "Stormrage" end, GetNormalizedRealmName = function() return "Stormrage" end,
@@ -151,7 +152,7 @@ test("init: /snag replies in chat with the [Snag] prefix", function()
     w.fire("ADDON_LOADED", "Snag")
     eq(SLASH_SNAG1, "/snag")
     SlashCmdList.SNAG("")
-    eq(w.chat, { "[Snag] No errors captured." })
+    eq(w.chat, { "|cffff7a3c[Snag]|r No errors captured." })
   end)
 end)
 
@@ -159,7 +160,7 @@ test("init: the chat line prints, and the copy box hides and lets go of the keyb
   withGame(function(w)
     w.fire("ADDON_LOADED", "Snag")
     w.handler("Interface/AddOns/Drink/Logic.lua:88: x")
-    eq(w.printed, { "[Snag] Drink hit an error. Type /snag to copy the report." })
+    eq(w.printed, { "|cffff7a3c[Snag]|r Drink hit an error. Type /snag to copy the report." })
     SlashCmdList.SNAG("")
     local copy
     for _, f in ipairs(w.frames) do if rawget(f, "box") then copy = f end end
@@ -169,6 +170,41 @@ test("init: the chat line prints, and the copy box hides and lets go of the keyb
     eq(copy.shown, false)
     eq(copy.box.focus, false)
   end)
+end)
+
+test("init: Ctrl+C in the copy box points at Clear; Clear empties the reports and closes the box", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    w.handler("Interface/AddOns/Drink/Logic.lua:88: x")
+    SlashCmdList.SNAG("")
+    local copy
+    for _, f in ipairs(w.frames) do if rawget(f, "box") then copy = f end end
+    eq(copy.hint.textValue, "Press Ctrl+C, then paste it at chrissiena.com/bugs")
+    copy.box.scripts.OnKeyDown(copy.box, "C") -- a plain C is not a copy
+    eq(copy.hint.textValue, "Press Ctrl+C, then paste it at chrissiena.com/bugs")
+    w.ctrl = true
+    copy.box.scripts.OnKeyDown(copy.box, "C")
+    eq(copy.hint.textValue, "Copied. Paste at chrissiena.com/bugs, then click Clear.")
+    local clear = rawget(copy, "clear")
+    truthy(clear and clear.scripts.OnClick, "the copy box has a Clear button")
+    clear.scripts.OnClick(clear)
+    eq(SnagDB.recent, {})
+    eq(copy.shown, false)
+    eq(w.printed[#w.printed], "|cffff7a3c[Snag]|r Saved reports cleared.")
+    -- Opening the box again starts from the first hint.
+    w.handler("Interface/AddOns/Drink/Logic.lua:90: y")
+    SlashCmdList.SNAG("")
+    eq(copy.hint.textValue, "Press Ctrl+C, then paste it at chrissiena.com/bugs")
+  end)
+end)
+
+-- Snag's name in the addon list is colored like Drink's and ZeldaLoot's, in the ember of its icon.
+test("init: every TOC titles Snag in its color", function()
+  for _, s in ipairs({ "", "_Mainline", "_Camelot", "_Mists", "_Cata", "_Wrath", "_TBC", "_Vanilla" }) do
+    local f = assert(io.open("Snag/Snag" .. s .. ".toc", "rb"))
+    local toc = f:read("*a"); f:close()
+    eq(toc:match("\n## Title: ([^\r\n]+)"), "|cffff7a3cSnag|r", "Snag" .. s .. ".toc")
+  end
 end)
 
 -- The BigWigs packager maps a TOC to a game by its suffix, and reads WoW Forever only from
