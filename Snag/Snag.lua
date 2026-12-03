@@ -1,6 +1,6 @@
 -- Snag: catches Lua errors and blocked actions for every installed addon whose TOC says
 -- "## X-Snag: 1", and keeps one list of "!Snag:1:" reports for the player to paste at
--- chrissiena.com/bugs. Every WoW call goes through `env`, so the logic runs under plain Lua in
+-- bugs.chrissiena.com. Every WoW call goes through `env`, so the logic runs under plain Lua in
 -- tests; the real env (globals and frames) is only built when Start is called without one.
 local ADDON, ns = ...
 local Core = ns.Core
@@ -10,9 +10,9 @@ ns.Snag = Snag
 -- Snag's name in chat, in the ember of its icon (Drink and ZeldaLoot color theirs too).
 local TAG = "|cffff7a3c[Snag]|r"
 Snag.TAG = TAG
-local HINT = "Press Ctrl+C, then paste it at chrissiena.com/bugs"
-local HINT_ALL = "Press Ctrl+C, then paste them all at chrissiena.com/bugs"
-local COPIED = "Copied. Paste at chrissiena.com/bugs, then click Clear."
+local HINT = "Press Ctrl+C, then paste it at bugs.chrissiena.com"
+local HINT_ALL = "Press Ctrl+C, then paste them all at bugs.chrissiena.com"
+local COPIED = "Copied. Paste at bugs.chrissiena.com, then click Clear."
 local LINE = TAG .. " %s hit an error. Type /snag to copy the report."
 local MAX_RECENT = 5 -- also the most the site takes in one paste
 local POLL_SECONDS = 5

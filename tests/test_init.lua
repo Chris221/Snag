@@ -179,12 +179,12 @@ test("init: Ctrl+C in the copy box points at Clear; Clear empties the reports an
     SlashCmdList.SNAG("")
     local copy
     for _, f in ipairs(w.frames) do if rawget(f, "box") then copy = f end end
-    eq(copy.hint.textValue, "Press Ctrl+C, then paste it at chrissiena.com/bugs")
+    eq(copy.hint.textValue, "Press Ctrl+C, then paste it at bugs.chrissiena.com")
     copy.box.scripts.OnKeyDown(copy.box, "C") -- a plain C is not a copy
-    eq(copy.hint.textValue, "Press Ctrl+C, then paste it at chrissiena.com/bugs")
+    eq(copy.hint.textValue, "Press Ctrl+C, then paste it at bugs.chrissiena.com")
     w.ctrl = true
     copy.box.scripts.OnKeyDown(copy.box, "C")
-    eq(copy.hint.textValue, "Copied. Paste at chrissiena.com/bugs, then click Clear.")
+    eq(copy.hint.textValue, "Copied. Paste at bugs.chrissiena.com, then click Clear.")
     local clear = rawget(copy, "clear")
     truthy(clear and clear.scripts.OnClick, "the copy box has a Clear button")
     clear.scripts.OnClick(clear)
@@ -194,7 +194,7 @@ test("init: Ctrl+C in the copy box points at Clear; Clear empties the reports an
     -- Opening the box again starts from the first hint.
     w.handler("Interface/AddOns/Drink/Logic.lua:90: y")
     SlashCmdList.SNAG("")
-    eq(copy.hint.textValue, "Press Ctrl+C, then paste it at chrissiena.com/bugs")
+    eq(copy.hint.textValue, "Press Ctrl+C, then paste it at bugs.chrissiena.com")
   end)
 end)
 
