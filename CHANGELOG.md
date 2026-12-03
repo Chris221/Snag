@@ -1,6 +1,10 @@
 # [Snag](https://www.curseforge.com/wow/addons/snag)
 
 ## Changes
+### Changes in 1.0.3
+- `/snag addons` lists the addons that use Snag, with their versions
+- `/snag help` lists the commands
+
 ### Changes in 1.0.2
 - Reports now go to bugs.chrissiena.com, the bug site's new address. chrissiena.com/bugs still works and sends you there
 
