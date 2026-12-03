@@ -383,6 +383,12 @@ function Reporter:show(say)
   end
 end
 
+-- "Snag 1.0.3", read from Snag's own TOC; plain "Snag" when it has none (readAddons stores "0").
+function Reporter:selfName()
+  local v = self.versions.Snag
+  return (v and v ~= "0") and ("Snag " .. v) or "Snag"
+end
+
 -- The addons that use Snag, with their versions. Snag reports its own errors too, but players
 -- asking "which addons" mean the others. An installed addon that is turned off is listed as such:
 -- its errors can't happen until it loads.
@@ -395,9 +401,10 @@ function Reporter:listAddons(say)
     end
   end
   if #names == 0 then
-    say("No addons use Snag yet.")
+    say(self:selfName() .. ". No addons use Snag yet.")
   else
-    say(string.format("Reporting for %d addon%s: %s", #names, #names == 1 and "" or "s", table.concat(names, ", ")))
+    say(string.format("%s, reporting for %d addon%s: %s", self:selfName(), #names, #names == 1 and "" or "s",
+      table.concat(names, ", ")))
   end
 end
 
@@ -424,7 +431,7 @@ function Reporter:runSlash(args, say)
     say("Turn on /snag dev first.")
   else
     -- "help" and anything unknown.
-    say("Usage: /snag [show | addons | quiet | dev | clear | crash | help]")
+    say(self:selfName() .. ". Usage: /snag [show | addons | quiet | dev | clear | crash | help]")
   end
   return false
 end

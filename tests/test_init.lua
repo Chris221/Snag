@@ -144,7 +144,7 @@ test("init: /snag addons reads loaded state from the game", function()
     w.notLoaded = { ZeldaLoot_Classic = true }
     w.fire("ADDON_LOADED", "Snag")
     SlashCmdList.SNAG("addons")
-    eq(w.chat[#w.chat], "|cffff7a3c[Snag]|r Reporting for 2 addons: Drink 1.2.0, ZeldaLoot_Classic 2.4.0 (not loaded)")
+    eq(w.chat[#w.chat], "|cffff7a3c[Snag]|r Snag, reporting for 2 addons: Drink 1.2.0, ZeldaLoot_Classic 2.4.0 (not loaded)")
   end)
 end)
 
