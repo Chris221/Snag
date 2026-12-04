@@ -43,4 +43,5 @@ jobs:
           commit-message: Update Interface versions
           body: Automated bump from Blizzard's live/PTR version servers. Test in-game before releasing.
           branch: interface-version
+          assignees: ${{ github.repository_owner }}
           delete-branch: true
