@@ -1,0 +1,27 @@
+version: 2
+
+# Weekly version updates, minor and patch grouped into one PR per ecosystem to
+# keep PR and CI volume low. Mirrors pixel-city-builder and Recipe-app.
+#
+# Only the workflows' actions: the npm side is local build tooling (build.js),
+# not something the addon ships.
+#
+# The `ignore` conditions apply to security updates too: an ignored dependency
+# still raises a Dependabot ALERT, but no fix PR is opened.
+
+updates:
+  - package-ecosystem: "github-actions"
+    assignees:
+      - "Chris221"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      github-actions:
+        patterns:
+          - '*'
