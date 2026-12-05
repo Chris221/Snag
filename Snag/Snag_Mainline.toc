@@ -1,4 +1,4 @@
-## Interface: 120105, 120107
+## Interface: 120107, 120200
 ## Title: |cffff7a3cSnag|r
 ## Notes: Catches errors in addons that use it and gives you one report to paste at bugs.chrissiena.com.
 ## Author: Chris221221
