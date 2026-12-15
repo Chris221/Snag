@@ -21,6 +21,18 @@ jobs:
       - name: Run tests
         run: lua5.4 tests/run.lua
 
+  # The game runs Lua 5.1: the same suite on 5.1 catches 5.2+ syntax and library calls.
+  lua51:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Lua 5.1
+        run: sudo apt-get update && sudo apt-get install -y lua5.1
+
+      - name: Run tests
+        run: lua5.1 tests/run.lua
+
   build:
     runs-on: ubuntu-latest
     steps:

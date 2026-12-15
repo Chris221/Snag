@@ -15,8 +15,8 @@ local function payloadOf(s)
     nbits = nbits + 6
     if nbits >= 8 then
       nbits = nbits - 8
-      out[#out + 1] = string.char(bits // (1 << nbits))
-      bits = bits % (1 << nbits)
+      out[#out + 1] = string.char(math.floor(bits / 2 ^ nbits))
+      bits = bits % 2 ^ nbits
     end
   end
   return table.concat(out)
@@ -661,7 +661,7 @@ end)
 test("snag: seen stops growing at 100 errors; known ones still count", function()
   local r, env, st = start()
   local function msg(i) -- letters only: digits collapse into one key
-    return "Interface/AddOns/Drink/X.lua:1: boom " .. string.char(97 + i % 26) .. string.char(97 + (i // 26) % 26)
+    return "Interface/AddOns/Drink/X.lua:1: boom " .. string.char(97 + i % 26) .. string.char(97 + math.floor(i / 26) % 26)
   end
   for i = 1, 120 do r:Capture(msg(i), "") end
   eq(field(st.recent[1], "message"), msg(100))
