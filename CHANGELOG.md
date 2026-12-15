@@ -1,6 +1,9 @@
 # [Snag](https://www.curseforge.com/wow/addons/snag)
 
 ## Changes
+### Changes in 1.0.4
+- Marked as up to date for retail 12.2.0
+
 ### Changes in 1.0.3
 - `/snag addons` shows Snag's version and lists the addons that use it, with their versions
 - `/snag help` shows Snag's version and lists the commands
