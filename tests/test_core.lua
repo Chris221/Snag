@@ -50,8 +50,8 @@ local function payloadOf(s)
     nbits = nbits + 6
     if nbits >= 8 then
       nbits = nbits - 8
-      out[#out + 1] = string.char(bits // (1 << nbits))
-      bits = bits % (1 << nbits)
+      out[#out + 1] = string.char(math.floor(bits / 2 ^ nbits))
+      bits = bits % 2 ^ nbits
     end
   end
   return table.concat(out)
