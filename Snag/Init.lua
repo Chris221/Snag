@@ -6,15 +6,19 @@ local function say(msg)
   DEFAULT_CHAT_FRAME:AddMessage(ns.Snag.TAG .. " " .. msg)
 end
 
--- What addons call. Every call is guarded and does nothing if Snag failed to start.
+-- What addons call. Every call is guarded and does nothing if Snag failed to start; a caught error goes to the reporter.
 local function defineAPI()
   SnagAPI = {
     API = 1,
     ReportProblem = function(folder)
-      if ns.reporter then pcall(ns.reporter.openReport, ns.reporter, folder) end
+      if not ns.reporter then return end
+      local ok, err = pcall(ns.reporter.openReport, ns.reporter, folder)
+      if not ok and ns.reporter then ns.reporter:fail(err) end
     end,
     SetContext = function(folder, fn)
-      if ns.reporter then pcall(ns.reporter.SetContext, ns.reporter, folder, fn) end
+      if not ns.reporter then return end
+      local ok, err = pcall(ns.reporter.SetContext, ns.reporter, folder, fn)
+      if not ok and ns.reporter then ns.reporter:fail(err) end
     end,
   }
 end

@@ -34,7 +34,7 @@ message, and the first lines of the stack. Click **Report** to go back and copy.
 
 ### Report a problem
 
-Something wrong but no error? `/snag report` (or an addon's own report button) asks what went wrong, then builds a report with your note and the addon's recent activity. Paste it at bugs.chrissiena.com like an error report.
+Something wrong but no error? `/snag report` (or an addon's own report button) asks what went wrong, then builds a report with your note and anything the addon adds about what it was doing. Paste it at bugs.chrissiena.com like an error report.
 
 ## For addon authors
 
@@ -52,7 +52,7 @@ addon's folder name and `## Version`.
 Players can also report a problem by hand. They type `/snag report YourAddon`, or you call
 `SnagAPI.ReportProblem("YourAddon")` from a button or slash command. Snag asks for a one-line note
 and shows a report to paste at the site. `SnagAPI.SetContext("YourAddon", fn)` registers a function
-that returns a short string (plain lines, no player names) added to every report for your addon.
+that returns a short string (plain lines, no player names) added to every player report for your addon (error reports don't carry it). It is capped at 4000 bytes and cut from the end, so put the summary line first. Not every addon supplies context: Drink and ZeldaLoot reports carry just the note.
 Check `SnagAPI and SnagAPI.API` before calling either, since Snag may not be installed.
 
 ```lua

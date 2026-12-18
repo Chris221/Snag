@@ -82,7 +82,7 @@ local function withGame(fn, o)
     CreateFrame = function(kind, _, parent) return stub(kind, parent) end,
     UIParent = {}, BackdropTemplateMixin = false, ChatFontNormal = {},
     DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) world.chat[#world.chat + 1] = m end },
-    SlashCmdList = {}, SLASH_SNAG1 = false, SnagDB = o.SnagDB or false, SnagAPI = false,
+    SlashCmdList = {}, UISpecialFrames = {}, SLASH_SNAG1 = false, SnagDB = o.SnagDB or false, SnagAPI = false,
   }
   local saved = {}
   for k, v in pairs(G) do saved[k] = _G[k]; if v == false then _G[k] = nil else _G[k] = v end end
@@ -344,5 +344,75 @@ test("init: SnagAPI is harmless when Snag failed to start", function()
     SnagAPI.SetContext("Drink", function() return "x" end)
     SnagAPI.ReportProblem("Drink")
     eq(#SnagDB.recent, 0)
+  end)
+end)
+
+local function noteFrameOf(w)
+  local ask
+  for _, f in ipairs(w.frames) do if rawget(f, "noteBox") then ask = f end end
+  return ask
+end
+
+test("init: the note box lets go of the keyboard and hides in combat", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    w.ns.reporter:openReport("Drink")
+    local ask = noteFrameOf(w)
+    truthy(ask.shown and ask.noteBox.focus, "open and focused")
+    w.combat = true
+    w.fire("PLAYER_REGEN_DISABLED")
+    eq(ask.shown, false)
+    eq(ask.noteBox.focus, false)
+  end)
+end)
+
+test("init: SnagAPI reports a caught error through the reporter, and raises nothing", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    w.ns.reporter.env.askNote = function() error("box broke") end
+    SnagAPI.ReportProblem("Drink")
+    local seen
+    for _, m in ipairs(w.chat) do if m:find("internal error", 1, true) and m:find("box broke", 1, true) then seen = true end end
+    for _, m in ipairs(w.printed) do if m:find("internal error", 1, true) and m:find("box broke", 1, true) then seen = true end end
+    truthy(seen, "an internal error line")
+    w.ns.reporter.failed = nil
+    SnagAPI:ReportProblem("Drink") -- a colon call: the table lands in the folder argument
+    truthy(w.ns.reporter.failed, "the bad call went through fail too")
+  end)
+end)
+
+test("init: the note box names the addon, and Escape closes it by its frame name", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    w.ns.reporter:openReport("Drink")
+    local ask = noteFrameOf(w)
+    eq(ask.addon.textValue, "Addon: Drink")
+    eq(ask.addon.shown, true)
+    eq(ask.pick.shown, false)
+    local named = false
+    for _, name in ipairs(UISpecialFrames) do if name == "SnagNoteFrame" then named = true end end
+    truthy(named, "registered in UISpecialFrames")
+    ask:Hide()
+    w.ns.reporter:openReport(nil)
+    eq(ask.pick.textValue, "Addon: Drink (click to change)")
+    ask.pick.scripts.OnClick(ask.pick)
+    eq(ask.pick.textValue, "Addon: ZeldaLoot_Classic (click to change)")
+    eq(ask.addon.shown, false)
+  end)
+end)
+
+test("init: opening the note box again for the same addon keeps the note", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    w.ns.reporter:openReport("Drink")
+    local ask = noteFrameOf(w)
+    ask.noteBox:SetText("half typed")
+    ask.noteBox.focus = false
+    w.ns.reporter:openReport("drink")
+    eq(ask.noteBox:GetText(), "half typed")
+    eq(ask.noteBox.focus, true)
+    w.ns.reporter:openReport("ZeldaLoot_Classic") -- another addon starts over
+    eq(ask.noteBox:GetText(), "")
+    eq(ask.chosen, "ZeldaLoot_Classic")
   end)
 end)

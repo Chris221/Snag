@@ -3,6 +3,7 @@
 ## Changes
 ### Unreleased
 - Report a problem by hand: `/snag report`, or an addon's own report button
+- For authors: `SnagAPI.ReportProblem` opens the report box and `SnagAPI.SetContext` adds your own summary to player reports (see the README)
 
 ### Changes in 1.0.4
 - Marked as up to date for retail 12.2.0

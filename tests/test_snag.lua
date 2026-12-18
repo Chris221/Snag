@@ -119,7 +119,7 @@ end
 
 local function fakeEnv(o)
   local env = { copies = {}, asks = {}, printed = {}, handlers = {}, tickers = {}, prevCalls = {}, setCalls = 0,
-    combat = false, secret = false, stack = "", clock = 1764650000, promptHides = 0, copyHides = 0,
+    combat = false, secret = false, stack = "", clock = 1764650000, promptHides = 0, copyHides = 0, noteHides = 0,
     player = "Rénhild" }
   for k, v in pairs(o or {}) do env[k] = v end
   function env.geterrorhandler()
@@ -156,6 +156,7 @@ local function fakeEnv(o)
   end
   function env.date(t) return "at " .. t end
   function env.hideCopy() env.copyHides = env.copyHides + 1 end
+  function env.hideNote() env.noteHides = env.noteHides + 1 end
   function env.print(msg) env.printed[#env.printed + 1] = msg end
   function env.ticker(seconds, fn) env.tickers[#env.tickers + 1] = { seconds = seconds, fn = fn } end
   function env.tick() for _, t in ipairs(env.tickers) do t.fn() end end
@@ -962,4 +963,54 @@ test("snag: /snag report opens the note box for an addon", function()
   r:HandleSlash("report nope", say)
   eq(#env.asks, 2)
   eq(env.printed[#env.printed], TAG .. " nope doesn't use Snag.")
+end)
+
+test("snag: the box after Make report clears only that report", function()
+  local r, env, st = start()
+  r:Capture("Interface/AddOns/Drink/A.lua:1: a", "")
+  r:Capture("Interface/AddOns/Drink/B.lua:1: b", "")
+  eq(#st.recent, 2)
+  local report = r:Report("Drink", "mine")
+  eq(#st.recent, 3)
+  env.copies[#env.copies].onClear()
+  eq(#st.recent, 2)
+  for _, saved in ipairs(st.recent) do truthy(saved ~= report, "the player report is gone") end
+  eq(env.copyHides, 1)
+  eq(env.printed[#env.printed], TAG .. " Report cleared.")
+  -- Clear from /snag still clears everything.
+  r:HandleSlash("", function() end)
+  env.copies[#env.copies].onClear()
+  eq(#st.recent, 0)
+end)
+
+test("snag: the note box goes when combat starts", function()
+  local r, env = start()
+  env.fire("PLAYER_REGEN_DISABLED")
+  eq(env.noteHides, 1)
+  eq(env.copyHides, 1)
+end)
+
+test("snag: a context string that is secret means no context", function()
+  local r, env = start()
+  r:SetContext("Drink", function() return "SECRET" end)
+  env.issecret = function(v) return v == "SECRET" end
+  eq(stackOf(r:Report("Drink", "one")), "")
+end)
+
+test("snag: the note is capped at 300 characters, not bytes", function()
+  local r = start()
+  local cyr = string.rep("\208\182", 400) -- 400 x U+0436
+  local msg = field(r:Report("Drink", cyr), "message")
+  local prefix = "[PLAYER_REPORT] AddOn 'Drink': "
+  eq(msg, prefix .. string.rep("\208\182", 300))
+  local short = field(r:Report("Drink", string.rep("\208\182", 250)), "message")
+  eq(short, prefix .. string.rep("\208\182", 250))
+end)
+
+test("snag: SetContext finds the folder without regard to case", function()
+  local r = start()
+  r:SetContext("drink", function() return "ctx" end)
+  eq(stackOf(r:Report("Drink", "x")), "ctx")
+  r:SetContext("DRINK", nil)
+  eq(stackOf(r:Report("Drink", "y")), "")
 end)
