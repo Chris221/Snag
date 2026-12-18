@@ -368,6 +368,59 @@ function Reporter:Capture(message, stack, source)
   self:guard(Reporter.capture, message, stack, source)
 end
 
+-- An addon's own summary for player reports (settings, state: whatever helps), called only when a
+-- report is made. nil clears it.
+function Reporter:SetContext(folder, fn)
+  if type(folder) ~= "string" then return end
+  self.contexts[folder] = type(fn) == "function" and fn or nil
+end
+
+local MAX_NOTE = 300
+
+-- A report the player makes by hand: a one-line note plus the addon's context. It takes its own
+-- slot in recent (no promote, no group dedupe), prints no chat line and is shown alone.
+function Reporter:report(folder, note)
+  local env, st = self.env, self:state()
+  if type(folder) ~= "string" or not self.versions[folder] then
+    env.print(TAG .. " " .. tostring(folder) .. " doesn't use Snag.")
+    return nil
+  end
+  if type(note) ~= "string" then return nil end
+  note = note:gsub("%s+", " "):match("^ ?(.-) ?$")
+  if note == "" then return nil end
+  note = Core.truncateUtf8(self:scrub(note), MAX_NOTE)
+  local stack = ""
+  local fn = self.contexts[folder]
+  if fn then
+    local ok, text = pcall(fn)
+    if ok and type(text) == "string" then stack = self:scrub(text) end
+  end
+  local report = Core.encode({
+    addon = folder,
+    version = self.versions[folder],
+    interface = env.interface(),
+    build = env.build(),
+    flavor = Core.flavorName(env.projectId()),
+    locale = env.locale(),
+    count = 1,
+    time = env.time(),
+    dev = st.dev and true or false,
+    message = "[PLAYER_REPORT] AddOn '" .. folder .. "': " .. note,
+    stack = stack,
+  }, env.bit)
+  table.insert(st.recent, 1, report)
+  while #st.recent > MAX_RECENT do table.remove(st.recent) end
+  self:showCopy(report, nil, Core.details({ report }, env.date))
+  return report
+end
+
+-- Guarded like Capture, for the slash command and SnagAPI.
+function Reporter:Report(folder, note)
+  local ok, report = pcall(self.report, self, folder, note)
+  if not ok then self:fail(report) return nil end
+  return report
+end
+
 -- Every saved report (up to MAX_RECENT), newest first, one per line: the site takes them in one paste.
 function Reporter:show(say)
   self:refresh()
@@ -454,6 +507,7 @@ function Snag.Start(opts)
     versions = {}, -- folder -> its ## Version
     seen = {}, -- folder .. "\n" .. dedupe key -> entry
     seenCount = 0,
+    contexts = {}, -- folder -> function returning its player-report summary
     reportKeys = {}, -- report string -> its site bug (see reportKey)
     reportKeyCount = 0,
     dirty = {}, -- entry -> true while its report lags behind its count
