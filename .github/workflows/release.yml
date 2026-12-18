@@ -36,4 +36,6 @@ jobs:
       - name: Release notes
         run: bash tools/release-notes.sh "$GITHUB_REF_NAME"
 
-      - uses: BigWigsMods/packager@v2
+      # Packager master, not @v2: the v2 tag (v2.7.0) skips Forever and Titan on WoWInterface.
+      # Forever uploads there landed after it (a515f75, 8b152ed). Back to @v2 once a tag has them.
+      - uses: BigWigsMods/packager@e45e037683fa92761a836be9f35833248e813c16

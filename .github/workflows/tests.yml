@@ -73,7 +73,8 @@ jobs:
         if: steps.tag.outputs.tagged != 'true'
         run: bash tools/release-notes.sh
 
-      - uses: BigWigsMods/packager@v2
+      # Same packager as release.yml (see the note there).
+      - uses: BigWigsMods/packager@e45e037683fa92761a836be9f35833248e813c16
         if: steps.tag.outputs.tagged != 'true'
         with:
           args: -d
