@@ -67,9 +67,9 @@ questions.
 ## Snag
 
 - **A public hook for addons:** a global table with `API = 1` and two functions (named `SnagAPI`; see the calls below).
-  - `Snag.ReportProblem(folder)` opens the report box for that addon. It must be a Snag addon
+  - `SnagAPI.ReportProblem(folder)` opens the report box for that addon. It must be a Snag addon
     (`## X-Snag: 1`).
-  - `Snag.SetContext(folder, fn)` registers a function that returns the addon's context lines as one
+  - `SnagAPI.SetContext(folder, fn)` registers a function that returns the addon's context lines as one
     string. Snag calls it inside a pcall when the player clicks Make report. An error or a non-string
     result means no context, and the report is still made.
 - **`/snag report [addon]`** opens the box. Without an addon, the box shows a choice of Snag addons.
@@ -80,9 +80,9 @@ questions.
 ## Coffer
 
 - `/coffer bug` and the "Report a problem" link (in the window's footer) call
-  `Snag.ReportProblem("Coffer")` when `Snag` and `Snag.API` exist. Otherwise they print the
+  `SnagAPI.ReportProblem("Coffer")` when `SnagAPI` and `SnagAPI.API` exist. Otherwise they print the
   install line.
-- At load, when Snag is there, Coffer registers its context function with `Snag.SetContext`.
+- At load, when Snag is there, Coffer registers its context function with `SnagAPI.SetContext`.
 - **The ring buffer:** `CofferDB.recent`, 30 entries, written where Coffer records money
   (`Sessions.Record` callers) and where it files a pickup (`Bags.Pickup`). Each entry is
   `{ t, kind, amount, cat or origin, itemID }`.
