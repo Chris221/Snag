@@ -82,7 +82,7 @@ local function withGame(fn, o)
     CreateFrame = function(kind, _, parent) return stub(kind, parent) end,
     UIParent = {}, BackdropTemplateMixin = false, ChatFontNormal = {},
     DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) world.chat[#world.chat + 1] = m end },
-    SlashCmdList = {}, SLASH_SNAG1 = false, SnagDB = o.SnagDB or false,
+    SlashCmdList = {}, SLASH_SNAG1 = false, SnagDB = o.SnagDB or false, SnagAPI = false,
   }
   local saved = {}
   for k, v in pairs(G) do saved[k] = _G[k]; if v == false then _G[k] = nil else _G[k] = v end end
@@ -302,5 +302,47 @@ test("init: the note box makes a report", function()
     eq(#SnagDB.recent, 1)
     eq(copy.report, SnagDB.recent[1])
     eq(copy.hint.textValue, "Press Ctrl+C, then paste it at bugs.chrissiena.com")
+  end)
+end)
+
+-- Test-only base64 decode of a report's payload.
+local function payloadOf(s)
+  local b64 = s:match("^!Snag:1:([^:]*):")
+  local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+  local out, bits, nbits = {}, 0, 0
+  for ch in b64:gmatch("[^=]") do
+    bits = bits * 64 + (alphabet:find(ch, 1, true) - 1)
+    nbits = nbits + 6
+    if nbits >= 8 then
+      nbits = nbits - 8
+      out[#out + 1] = string.char(math.floor(bits / 2 ^ nbits))
+      bits = bits % 2 ^ nbits
+    end
+  end
+  return table.concat(out)
+end
+
+test("init: SnagAPI reaches the reporter", function()
+  withGame(function(w)
+    eq(SnagAPI, nil)
+    w.fire("ADDON_LOADED", "Snag")
+    eq(SnagAPI.API, 1)
+    SnagAPI.SetContext("Drink", function() return "gold=12\nzone=Elwynn" end)
+    w.ns.reporter:Report("Drink", "x")
+    eq(payloadOf(SnagDB.recent[1]):match("\n\n(.*)$"), "gold=12\nzone=Elwynn")
+    SnagAPI.ReportProblem("Drink")
+    local ask
+    for _, f in ipairs(w.frames) do if rawget(f, "noteBox") then ask = f end end
+    truthy(ask and ask.shown, "the note box is open")
+  end)
+end)
+
+test("init: SnagAPI is harmless when Snag failed to start", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    w.ns.reporter = nil
+    SnagAPI.SetContext("Drink", function() return "x" end)
+    SnagAPI.ReportProblem("Drink")
+    eq(#SnagDB.recent, 0)
   end)
 end)

@@ -49,6 +49,18 @@ Your addon still loads and works without Snag. With it, Snag catches errors from
 own files (not its embedded `Libs/`) and blocked actions it causes. Each report carries your
 addon's folder name and `## Version`.
 
+Players can also report a problem by hand. They type `/snag report YourAddon`, or you call
+`SnagAPI.ReportProblem("YourAddon")` from a button or slash command. Snag asks for a one-line note
+and shows a report to paste at the site. `SnagAPI.SetContext("YourAddon", fn)` registers a function
+that returns a short string (plain lines, no player names) added to every report for your addon.
+Check `SnagAPI and SnagAPI.API` before calling either, since Snag may not be installed.
+
+```lua
+if SnagAPI and SnagAPI.API then
+  SnagAPI.SetContext("YourAddon", function() return "mode=" .. YourAddon.mode end)
+end
+```
+
 The site only takes reports from addons on its allowed list. Ask for access at
 [bugs.chrissiena.com/request](https://bugs.chrissiena.com/request) and you can add your own addons.
 On CurseForge, mark Snag as a Required Dependency so addon managers install it.

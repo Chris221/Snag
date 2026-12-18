@@ -6,12 +6,26 @@ local function say(msg)
   DEFAULT_CHAT_FRAME:AddMessage(ns.Snag.TAG .. " " .. msg)
 end
 
+-- What addons call. Every call is guarded and does nothing if Snag failed to start.
+local function defineAPI()
+  SnagAPI = {
+    API = 1,
+    ReportProblem = function(folder)
+      if ns.reporter then pcall(ns.reporter.openReport, ns.reporter, folder) end
+    end,
+    SetContext = function(folder, fn)
+      if ns.reporter then pcall(ns.reporter.SetContext, ns.reporter, folder, fn) end
+    end,
+  }
+end
+
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:SetScript("OnEvent", function(self, event, name)
   if event == "ADDON_LOADED" then
     if name ~= ADDON then return end
     self:UnregisterEvent("ADDON_LOADED")
+    defineAPI()
     local ok, err = pcall(function()
       if type(SnagDB) ~= "table" then SnagDB = {} end
       if SnagDB.dev == nil then SnagDB.dev = false end
