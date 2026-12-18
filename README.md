@@ -18,6 +18,7 @@ The first time an addon hits an error in a session, one line appears in chat:
 | Command | What it does |
 |---|---|
 | `/snag` | Opens the copy box with every saved report (up to 5), one per line. Press Ctrl+C and paste them all at bugs.chrissiena.com, then click Clear so they aren't sent twice. |
+| `/snag report [addon]` | Opens a one-line box: say what went wrong and click Make report. The copy box then shows just that report. Without an addon name you pick one in the box. |
 | `/snag addons` | Shows Snag's version and lists the addons that use it, with their versions. An installed addon that is turned off shows as "not loaded". |
 | `/snag quiet` | Turns the chat line off (or back on). Errors are still saved for `/snag`. |
 | `/snag clear` | Empties the saved reports. |
@@ -30,6 +31,10 @@ At most one line per bug and three per session, and nothing during combat.
 Want to see what went wrong before you paste? Click **Details** in the copy box. Each saved report
 shows as readable text: the addon and version, how many times it happened and when, the error
 message, and the first lines of the stack. Click **Report** to go back and copy.
+
+### Report a problem
+
+Something wrong but no error? `/snag report` (or an addon's own report button) asks what went wrong, then builds a report with your note and the addon's recent activity. Paste it at bugs.chrissiena.com like an error report.
 
 ## For addon authors
 

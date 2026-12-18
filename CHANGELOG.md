@@ -1,6 +1,9 @@
 # [Snag](https://www.curseforge.com/wow/addons/snag)
 
 ## Changes
+### Unreleased
+- Report a problem by hand: `/snag report`, or an addon's own report button
+
 ### Changes in 1.0.4
 - Marked as up to date for retail 12.2.0
 

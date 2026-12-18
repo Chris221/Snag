@@ -118,7 +118,7 @@ local function fakeBugGrabber(o)
 end
 
 local function fakeEnv(o)
-  local env = { copies = {}, printed = {}, handlers = {}, tickers = {}, prevCalls = {}, setCalls = 0,
+  local env = { copies = {}, asks = {}, printed = {}, handlers = {}, tickers = {}, prevCalls = {}, setCalls = 0,
     combat = false, secret = false, stack = "", clock = 1764650000, promptHides = 0, copyHides = 0,
     player = "Rénhild" }
   for k, v in pairs(o or {}) do env[k] = v end
@@ -150,6 +150,9 @@ local function fakeEnv(o)
   function env.time() return env.clock end
   function env.showCopy(text, hint, onClear, details)
     env.copies[#env.copies + 1] = { text = text, hint = hint, onClear = onClear, details = details }
+  end
+  function env.askNote(folders, chosen, onSubmit)
+    env.asks[#env.asks + 1] = { folders = folders, chosen = chosen, onSubmit = onSubmit }
   end
   function env.date(t) return "at " .. t end
   function env.hideCopy() env.copyHides = env.copyHides + 1 end
@@ -779,8 +782,8 @@ test("snag: quiet, dev, clear, crash, usage", function()
   truthy(not ok and tostring(err):find("Snag test error", 1, true))
   r:Capture("Interface/AddOns/Drink/A.lua:1: a", "")
   r:HandleSlash("clear", say); eq(#st.recent, 0)
-  r:HandleSlash("nope", say); eq(said[#said], "Snag 1.0.0. Usage: /snag [show | addons | quiet | dev | clear | crash | help]")
-  r:HandleSlash("help", say); eq(said[#said], "Snag 1.0.0. Usage: /snag [show | addons | quiet | dev | clear | crash | help]")
+  r:HandleSlash("nope", say); eq(said[#said], "Snag 1.0.0. Usage: /snag [show | report [addon] | addons | quiet | dev | clear | crash | help]")
+  r:HandleSlash("help", say); eq(said[#said], "Snag 1.0.0. Usage: /snag [show | report [addon] | addons | quiet | dev | clear | crash | help]")
 end)
 
 test("snag: /snag addons lists the addons that use Snag, with versions, not Snag itself", function()
@@ -813,7 +816,7 @@ test("snag: without its own version (TOC unread), the lines leave it out", funct
   local said, say = sayer()
   r:HandleSlash("addons", say)
   r:HandleSlash("help", say)
-  eq(said, { "Snag, reporting for 1 addon: Drink 1.2.0", "Snag. Usage: /snag [show | addons | quiet | dev | clear | crash | help]" })
+  eq(said, { "Snag, reporting for 1 addon: Drink 1.2.0", "Snag. Usage: /snag [show | report [addon] | addons | quiet | dev | clear | crash | help]" })
 end)
 
 test("snag: Clear in the copy box empties the saved reports, closes the box and says so", function()
@@ -941,4 +944,22 @@ test("snag: dev player reports are marked", function()
   local r, env, st = start()
   st.dev = true
   eq(field(r:Report("Drink", "x"), "dev"), "1")
+end)
+
+test("snag: /snag report opens the note box for an addon", function()
+  local r, env, st = start()
+  local said, say = sayer()
+  r:HandleSlash("report drink", say)
+  eq(#env.asks, 1)
+  eq(env.asks[1].chosen, "Drink")
+  env.asks[1].onSubmit("Drink", "x")
+  eq(#st.recent, 1)
+  truthy(field(st.recent[1], "message"):find("[PLAYER_REPORT]", 1, true))
+  r:HandleSlash("report", say)
+  eq(#env.asks, 2)
+  eq(env.asks[2].chosen, nil)
+  eq(env.asks[2].folders, r.folders)
+  r:HandleSlash("report nope", say)
+  eq(#env.asks, 2)
+  eq(env.printed[#env.printed], TAG .. " nope doesn't use Snag.")
 end)

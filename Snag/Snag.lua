@@ -421,6 +421,24 @@ function Reporter:Report(folder, note)
   return report
 end
 
+-- Asks for the note, then makes the report. A name that isn't a Snag addon is matched without
+-- regard to case; nil lets the player pick in the box.
+function Reporter:openReport(folder)
+  local resolved
+  if folder and folder ~= "" then
+    local want = string.lower(folder)
+    for _, f in ipairs(self.folders) do
+      if string.lower(f) == want then resolved = f break end
+    end
+    if not resolved and want == "snag" then resolved = "Snag" end
+    if not resolved then
+      self.env.print(TAG .. " " .. folder .. " doesn't use Snag.")
+      return
+    end
+  end
+  self.env.askNote(self.folders, resolved, function(f, n) self:Report(f, n) end)
+end
+
 -- Every saved report (up to MAX_RECENT), newest first, one per line: the site takes them in one paste.
 function Reporter:show(say)
   self:refresh()
@@ -470,6 +488,8 @@ function Reporter:runSlash(args, say)
   local st = self:state()
   if cmd == "" or cmd == "show" then
     self:show(say)
+  elseif cmd == "report" then
+    self:openReport(string.match(args, "^%s*%S+%s+(%S+)"))
   elseif cmd == "addons" then
     self:listAddons(say)
   elseif cmd == "quiet" then
@@ -486,7 +506,7 @@ function Reporter:runSlash(args, say)
     say("Turn on /snag dev first.")
   else
     -- "help" and anything unknown.
-    say(self:selfName() .. ". Usage: /snag [show | addons | quiet | dev | clear | crash | help]")
+    say(self:selfName() .. ". Usage: /snag [show | report [addon] | addons | quiet | dev | clear | crash | help]")
   end
   return false
 end
@@ -530,7 +550,7 @@ end
 -- The real env: WoW globals and one small non-modal frame. Not exercised by the desktop tests.
 function buildRealEnv()
   local env = {}
-  local handlers, eventFrame, copyFrame = {}, nil, nil
+  local handlers, eventFrame, copyFrame, noteFrame = {}, nil, nil, nil
 
   env.geterrorhandler = geterrorhandler
   env.seterrorhandler = seterrorhandler
@@ -713,6 +733,69 @@ function buildRealEnv()
     copyFrame:Show()
     copyFrame.box:SetText(text)
     copyFrame.showDetails(false)
+  end
+
+  -- The note box: one line for what went wrong, an addon button (click to cycle) only when the
+  -- caller didn't choose one, and Make report / Cancel.
+  function env.askNote(folders, chosen, onSubmit)
+    if not noteFrame then
+      local f = panel(380, 150)
+      f:SetFrameStrata("FULLSCREEN_DIALOG")
+      local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+      label:SetPoint("TOP", f, "TOP", 0, -22)
+      label:SetText("What went wrong?")
+      local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+      close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
+      local edit = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+      edit:SetSize(320, 22)
+      edit:SetPoint("TOP", f, "TOP", 0, -48)
+      edit:SetAutoFocus(false)
+      edit:SetMaxLetters(300)
+      edit:SetScript("OnEscapePressed", function() f:Hide() end)
+      edit:SetScript("OnEnterPressed", function() f.submit() end)
+      local pick = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+      pick:SetSize(320, 22)
+      pick:SetPoint("TOP", f, "TOP", 0, -76)
+      pick:SetScript("OnClick", function()
+        f.index = f.index % #f.folders + 1
+        pick:SetText(f.folders[f.index])
+      end)
+      local make = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+      make:SetSize(110, 22)
+      make:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -4, 16)
+      make:SetText("Make report")
+      make:SetScript("OnClick", function() f.submit() end)
+      local cancel = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+      cancel:SetSize(110, 22)
+      cancel:SetPoint("BOTTOMLEFT", f, "BOTTOM", 4, 16)
+      cancel:SetText("Cancel")
+      cancel:SetScript("OnClick", function() f:Hide() end)
+      function f.submit()
+        local folder = f.chosen or f.folders[f.index]
+        local note = edit:GetText()
+        if not folder or not note or note:match("^%s*$") then return end
+        f:Hide()
+        if f.onSubmit then f.onSubmit(folder, note) end
+      end
+      f:SetScript("OnHide", function() edit:ClearFocus() end)
+      f.noteBox, f.pick, f.make = edit, pick, make
+      noteFrame = f
+    end
+    local f = noteFrame
+    f.chosen, f.onSubmit, f.index = chosen, onSubmit, 1
+    f.folders = {}
+    for _, name in ipairs(folders) do f.folders[#f.folders + 1] = name end
+    f.noteBox:SetText("")
+    if chosen then
+      f.pick:Hide()
+      f:SetHeight(120)
+    else
+      f.pick:SetText(f.folders[1] or "")
+      f.pick:Show()
+      f:SetHeight(150)
+    end
+    f:Show()
+    f.noteBox:SetFocus()
   end
 
   -- Clear focus first: an open EditBox keeps the keyboard and eats keybinds.

@@ -49,6 +49,7 @@ local function withGame(fn, o)
     function f:SetFocus() self.focus = true end
     function f:ClearFocus() self.focus = false end
     function f:SetText(t) self.textValue = t end
+    function f:GetText() return self.textValue or "" end
     function f:CreateFontString() return stub("FontString", self) end
     world.frames[#world.frames + 1] = f
     return setmetatable(f, { __index = function() return function() end end })
@@ -281,4 +282,25 @@ test("init: every TOC names Snag's CurseForge, Wago and WoWInterface projects", 
     eq(toc:match("\n## X%-Wago%-ID: ([^\r\n]+)"), "qKQgEENx", "Snag" .. s .. ".toc")
     eq(toc:match("\n## X%-WoWI%-ID: ([^\r\n]+)"), "27339", "Snag" .. s .. ".toc")
   end
+end)
+
+test("init: the note box makes a report", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    w.ns.reporter:openReport("Drink")
+    local ask
+    for _, f in ipairs(w.frames) do if rawget(f, "noteBox") then ask = f end end
+    truthy(ask and ask.shown, "the note box is open")
+    truthy(ask.noteBox and ask.make and ask.make.scripts.OnClick, "it has an edit box and a Make report button")
+    eq(ask.make.textValue, "Make report")
+    ask.noteBox:SetText("herbs missing")
+    ask.make.scripts.OnClick(ask.make)
+    eq(ask.shown, false)
+    local copy
+    for _, f in ipairs(w.frames) do if rawget(f, "box") then copy = f end end
+    truthy(copy and copy.shown, "the copy box is open")
+    eq(#SnagDB.recent, 1)
+    eq(copy.report, SnagDB.recent[1])
+    eq(copy.hint.textValue, "Press Ctrl+C, then paste it at bugs.chrissiena.com")
+  end)
 end)
