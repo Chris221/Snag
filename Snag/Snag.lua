@@ -219,14 +219,16 @@ function Reporter:flush()
   end
 end
 
--- Combat starts: the copy box goes, so nothing keeps keyboard focus.
+-- Combat starts: the copy box and the note box go, so nothing keeps keyboard focus.
 function Reporter:onCombat()
   self.env.hideCopy()
+  self.env.hideNote()
 end
 
--- The copy box's Clear button: the player has pasted the reports, so they go.
-function Reporter:showCopy(report, hint, details)
-  self.env.showCopy(report, hint or HINT, function() self:guard(Reporter.clearFromBox) end, details)
+-- The copy box's Clear button: the player has pasted the reports, so they go. onClear(self)
+-- replaces the default (all saved reports) when the box shows only some of them.
+function Reporter:showCopy(report, hint, details, onClear)
+  self.env.showCopy(report, hint or HINT, function() self:guard(onClear or Reporter.clearFromBox) end, details)
 end
 
 function Reporter:clear()
@@ -238,6 +240,16 @@ function Reporter:clearFromBox()
   self:clear()
   self.env.hideCopy()
   self.env.print(TAG .. " Saved reports cleared.")
+end
+
+-- The box after Make report shows one report, so its Clear removes only that one.
+function Reporter:clearReport(report)
+  local recent = self:state().recent
+  for i = #recent, 1, -1 do
+    if recent[i] == report then table.remove(recent, i) end
+  end
+  self.env.hideCopy()
+  self.env.print(TAG .. " Report cleared.")
 end
 
 -- A BugGrabber error object. The same object comes back on every repeat with a higher counter,
@@ -368,6 +380,98 @@ function Reporter:Capture(message, stack, source)
   self:guard(Reporter.capture, message, stack, source)
 end
 
+-- An addon's own summary for player reports (settings, state: whatever helps), called only when a
+-- report is made. nil clears it.
+function Reporter:SetContext(folder, fn)
+  if type(folder) ~= "string" then return end
+  folder = self:resolveFolder(folder) or folder
+  self.contexts[folder] = type(fn) == "function" and fn or nil
+end
+
+local MAX_NOTE = 300 -- characters
+
+-- The first n UTF-8 characters of s (Lua 5.1 has no utf8 library): cut before the lead byte of
+-- character n + 1. Continuation bytes are 0x80-0xBF.
+local function truncateChars(s, n)
+  local count = 0
+  for i = 1, #s do
+    local b = s:byte(i)
+    if b < 0x80 or b > 0xBF then
+      count = count + 1
+      if count > n then return s:sub(1, i - 1) end
+    end
+  end
+  return s
+end
+
+-- The installed folder a name means, matched without regard to case (nil if none).
+function Reporter:resolveFolder(folder)
+  local want = string.lower(folder)
+  for _, f in ipairs(self.folders) do
+    if string.lower(f) == want then return f end
+  end
+  if want == "snag" then return "Snag" end
+end
+
+-- A report the player makes by hand: a one-line note plus the addon's context. It takes its own
+-- slot in recent (no promote, no group dedupe), prints no chat line and is shown alone.
+function Reporter:report(folder, note)
+  local env, st = self.env, self:state()
+  if type(folder) ~= "string" or not self.versions[folder] then
+    env.print(TAG .. " " .. tostring(folder) .. " doesn't use Snag.")
+    return nil
+  end
+  if type(note) ~= "string" then return nil end
+  note = note:gsub("%s+", " "):match("^ ?(.-) ?$")
+  if note == "" then return nil end
+  note = truncateChars(self:scrub(note), MAX_NOTE)
+  local stack = ""
+  local fn = self.contexts[folder]
+  if fn then
+    local ok, text = pcall(fn)
+    if ok and type(text) == "string" and not env.issecret(text) then stack = self:scrub(text) end
+  end
+  local report = Core.encode({
+    addon = folder,
+    version = self.versions[folder],
+    interface = env.interface(),
+    build = env.build(),
+    flavor = Core.flavorName(env.projectId()),
+    locale = env.locale(),
+    count = 1,
+    time = env.time(),
+    dev = st.dev and true or false,
+    message = "[PLAYER_REPORT] AddOn '" .. folder .. "': " .. note,
+    stack = stack,
+  }, env.bit)
+  table.insert(st.recent, 1, report)
+  while #st.recent > MAX_RECENT do table.remove(st.recent) end
+  self:showCopy(report, nil, Core.details({ report }, env.date),
+    function(me) me:clearReport(report) end)
+  return report
+end
+
+-- Guarded like Capture, for the slash command and SnagAPI.
+function Reporter:Report(folder, note)
+  local ok, report = pcall(self.report, self, folder, note)
+  if not ok then self:fail(report) return nil end
+  return report
+end
+
+-- Asks for the note, then makes the report. A name that isn't a Snag addon is matched without
+-- regard to case; nil lets the player pick in the box.
+function Reporter:openReport(folder)
+  local resolved
+  if folder and folder ~= "" then
+    resolved = self:resolveFolder(folder)
+    if not resolved then
+      self.env.print(TAG .. " " .. folder .. " doesn't use Snag.")
+      return
+    end
+  end
+  self.env.askNote(self.folders, resolved, function(f, n) self:Report(f, n) end)
+end
+
 -- Every saved report (up to MAX_RECENT), newest first, one per line: the site takes them in one paste.
 function Reporter:show(say)
   self:refresh()
@@ -417,6 +521,8 @@ function Reporter:runSlash(args, say)
   local st = self:state()
   if cmd == "" or cmd == "show" then
     self:show(say)
+  elseif cmd == "report" then
+    self:openReport(string.match(args, "^%s*%S+%s+(%S+)"))
   elseif cmd == "addons" then
     self:listAddons(say)
   elseif cmd == "quiet" then
@@ -433,7 +539,7 @@ function Reporter:runSlash(args, say)
     say("Turn on /snag dev first.")
   else
     -- "help" and anything unknown.
-    say(self:selfName() .. ". Usage: /snag [show | addons | quiet | dev | clear | crash | help]")
+    say(self:selfName() .. ". Usage: /snag [show | report [addon] | addons | quiet | dev | clear | crash | help]")
   end
   return false
 end
@@ -454,6 +560,7 @@ function Snag.Start(opts)
     versions = {}, -- folder -> its ## Version
     seen = {}, -- folder .. "\n" .. dedupe key -> entry
     seenCount = 0,
+    contexts = {}, -- folder -> function returning its player-report summary
     reportKeys = {}, -- report string -> its site bug (see reportKey)
     reportKeyCount = 0,
     dirty = {}, -- entry -> true while its report lags behind its count
@@ -476,7 +583,7 @@ end
 -- The real env: WoW globals and one small non-modal frame. Not exercised by the desktop tests.
 function buildRealEnv()
   local env = {}
-  local handlers, eventFrame, copyFrame = {}, nil, nil
+  local handlers, eventFrame, copyFrame, noteFrame = {}, nil, nil, nil
 
   env.geterrorhandler = geterrorhandler
   env.seterrorhandler = seterrorhandler
@@ -544,8 +651,8 @@ function buildRealEnv()
     eventFrame:RegisterEvent(event)
   end
 
-  local function panel(width, height)
-    local f = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  local function panel(width, height, name)
+    local f = CreateFrame("Frame", name, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     f:Hide()
     f:SetSize(width, height)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 150)
@@ -659,6 +766,91 @@ function buildRealEnv()
     copyFrame:Show()
     copyFrame.box:SetText(text)
     copyFrame.showDetails(false)
+  end
+
+  -- The note box: one line for what went wrong, an addon button (click to cycle) only when the
+  -- caller didn't choose one, and Make report / Cancel.
+  function env.askNote(folders, chosen, onSubmit)
+    if not noteFrame then
+      local f = panel(380, 150, "SnagNoteFrame")
+      f:SetFrameStrata("FULLSCREEN_DIALOG")
+      -- Escape closes it even when the box doesn't have the keyboard.
+      if UISpecialFrames then table.insert(UISpecialFrames, "SnagNoteFrame") end
+      local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+      label:SetPoint("TOP", f, "TOP", 0, -22)
+      label:SetText("What went wrong?")
+      local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+      close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
+      local edit = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+      edit:SetSize(320, 22)
+      edit:SetPoint("TOP", f, "TOP", 0, -48)
+      edit:SetAutoFocus(false)
+      edit:SetMaxLetters(300)
+      edit:SetScript("OnEscapePressed", function() f:Hide() end)
+      edit:SetScript("OnEnterPressed", function() f.submit() end)
+      local pick = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+      pick:SetSize(320, 22)
+      pick:SetPoint("TOP", f, "TOP", 0, -76)
+      local addon = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+      addon:SetPoint("TOP", f, "TOP", 0, -78)
+      local function pickText() return "Addon: " .. (f.folders[f.index] or "") .. " (click to change)" end
+      pick:SetScript("OnClick", function()
+        f.index = f.index % #f.folders + 1
+        pick:SetText(pickText())
+      end)
+      local make = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+      make:SetSize(110, 22)
+      make:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -4, 16)
+      make:SetText("Make report")
+      make:SetScript("OnClick", function() f.submit() end)
+      local cancel = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+      cancel:SetSize(110, 22)
+      cancel:SetPoint("BOTTOMLEFT", f, "BOTTOM", 4, 16)
+      cancel:SetText("Cancel")
+      cancel:SetScript("OnClick", function() f:Hide() end)
+      function f.submit()
+        local folder = f.chosen or f.folders[f.index]
+        local note = edit:GetText()
+        if not folder or not note or note:match("^%s*$") then return end
+        f:Hide()
+        if f.onSubmit then f.onSubmit(folder, note) end
+      end
+      f:SetScript("OnHide", function() edit:ClearFocus() end)
+      f.noteBox, f.pick, f.make, f.addon, f.pickText = edit, pick, make, addon, pickText
+      noteFrame = f
+    end
+    local f = noteFrame
+    -- Opened again for the same addon while showing: keep the half-typed note.
+    if f:IsShown() and f.chosen == chosen then
+      f.onSubmit = onSubmit
+      f.noteBox:SetFocus()
+      return
+    end
+    f.chosen, f.onSubmit, f.index = chosen, onSubmit, 1
+    f.folders = {}
+    for _, name in ipairs(folders) do f.folders[#f.folders + 1] = name end
+    f.noteBox:SetText("")
+    if chosen then
+      f.pick:Hide()
+      f.addon:SetText("Addon: " .. chosen)
+      f.addon:Show()
+      f:SetHeight(130)
+    else
+      f.pick:SetText(f.pickText())
+      f.pick:Show()
+      f.addon:Hide()
+      f:SetHeight(150)
+    end
+    f:Show()
+    f.noteBox:SetFocus()
+  end
+
+  -- Combat: the note box keeps no keyboard either (hiding clears its focus).
+  function env.hideNote()
+    if noteFrame then
+      noteFrame.noteBox:ClearFocus()
+      noteFrame:Hide()
+    end
   end
 
   -- Clear focus first: an open EditBox keeps the keyboard and eats keybinds.

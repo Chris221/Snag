@@ -118,8 +118,8 @@ local function fakeBugGrabber(o)
 end
 
 local function fakeEnv(o)
-  local env = { copies = {}, printed = {}, handlers = {}, tickers = {}, prevCalls = {}, setCalls = 0,
-    combat = false, secret = false, stack = "", clock = 1764650000, promptHides = 0, copyHides = 0,
+  local env = { copies = {}, asks = {}, printed = {}, handlers = {}, tickers = {}, prevCalls = {}, setCalls = 0,
+    combat = false, secret = false, stack = "", clock = 1764650000, promptHides = 0, copyHides = 0, noteHides = 0,
     player = "Rénhild" }
   for k, v in pairs(o or {}) do env[k] = v end
   function env.geterrorhandler()
@@ -151,8 +151,12 @@ local function fakeEnv(o)
   function env.showCopy(text, hint, onClear, details)
     env.copies[#env.copies + 1] = { text = text, hint = hint, onClear = onClear, details = details }
   end
+  function env.askNote(folders, chosen, onSubmit)
+    env.asks[#env.asks + 1] = { folders = folders, chosen = chosen, onSubmit = onSubmit }
+  end
   function env.date(t) return "at " .. t end
   function env.hideCopy() env.copyHides = env.copyHides + 1 end
+  function env.hideNote() env.noteHides = env.noteHides + 1 end
   function env.print(msg) env.printed[#env.printed + 1] = msg end
   function env.ticker(seconds, fn) env.tickers[#env.tickers + 1] = { seconds = seconds, fn = fn } end
   function env.tick() for _, t in ipairs(env.tickers) do t.fn() end end
@@ -779,8 +783,8 @@ test("snag: quiet, dev, clear, crash, usage", function()
   truthy(not ok and tostring(err):find("Snag test error", 1, true))
   r:Capture("Interface/AddOns/Drink/A.lua:1: a", "")
   r:HandleSlash("clear", say); eq(#st.recent, 0)
-  r:HandleSlash("nope", say); eq(said[#said], "Snag 1.0.0. Usage: /snag [show | addons | quiet | dev | clear | crash | help]")
-  r:HandleSlash("help", say); eq(said[#said], "Snag 1.0.0. Usage: /snag [show | addons | quiet | dev | clear | crash | help]")
+  r:HandleSlash("nope", say); eq(said[#said], "Snag 1.0.0. Usage: /snag [show | report [addon] | addons | quiet | dev | clear | crash | help]")
+  r:HandleSlash("help", say); eq(said[#said], "Snag 1.0.0. Usage: /snag [show | report [addon] | addons | quiet | dev | clear | crash | help]")
 end)
 
 test("snag: /snag addons lists the addons that use Snag, with versions, not Snag itself", function()
@@ -813,7 +817,7 @@ test("snag: without its own version (TOC unread), the lines leave it out", funct
   local said, say = sayer()
   r:HandleSlash("addons", say)
   r:HandleSlash("help", say)
-  eq(said, { "Snag, reporting for 1 addon: Drink 1.2.0", "Snag. Usage: /snag [show | addons | quiet | dev | clear | crash | help]" })
+  eq(said, { "Snag, reporting for 1 addon: Drink 1.2.0", "Snag. Usage: /snag [show | report [addon] | addons | quiet | dev | clear | crash | help]" })
 end)
 
 test("snag: Clear in the copy box empties the saved reports, closes the box and says so", function()
@@ -859,4 +863,154 @@ test("snag: an internal error goes to the error handler once", function()
   pcall(r.Capture, r, "Interface/AddOns/Drink/B.lua:1: second", "")
   eq(#env.prevCalls, 1)
   truthy(tostring(env.prevCalls[1][1]):find("frame API missing", 1, true), "the internal error")
+end)
+
+-- Player reports: made by hand, with a note and the addon's own context string.
+test("snag: a player report carries the note and the context", function()
+  local r, env, st = start()
+  r:SetContext("Drink", function() return "summary\nline" end)
+  local report = r:Report("Drink", "herbs under Container")
+  eq(field(report, "message"), "[PLAYER_REPORT] AddOn 'Drink': herbs under Container")
+  eq(stackOf(report), "summary\nline")
+  eq(field(report, "count"), "1")
+  acceptedOK(report, "Drink")
+  eq(#env.copies, 1)
+  eq(env.copies[1].text, report)
+  eq(st.recent[1], report)
+end)
+
+test("snag: a player report's note is trimmed, flattened and capped", function()
+  local r, env, st = start()
+  eq(field(r:Report("Drink", "  a\nb\r\nc  "), "message"), "[PLAYER_REPORT] AddOn 'Drink': a b c")
+  local long = r:Report("Drink", string.rep("x", 400))
+  eq(field(long, "message"), "[PLAYER_REPORT] AddOn 'Drink': " .. string.rep("x", 300))
+  local r2, env2, st2 = start()
+  eq(r2:Report("Drink", "   "), nil)
+  eq(#env2.copies, 0)
+  eq(#st2.recent, 0)
+end)
+
+test("snag: a broken context still makes the report", function()
+  local r = start()
+  r:SetContext("Drink", function() error("boom") end)
+  eq(stackOf(r:Report("Drink", "one")), "")
+  r:SetContext("Drink", function() return 42 end)
+  eq(stackOf(r:Report("Drink", "two")), "")
+  r:SetContext("Drink", function() return string.rep("y", 5000) end)
+  eq(#stackOf(r:Report("Drink", "three")), 4000)
+  r:SetContext("Drink", nil)
+  eq(stackOf(r:Report("Drink", "four")), "")
+end)
+
+test("snag: player reports take their own slots", function()
+  local r, env, st = start()
+  r:Report("Drink", "herbs 1234 wrong")
+  r:Report("Drink", "herbs 5678 wrong")
+  eq(#st.recent, 2)
+  for i = 3, 6 do r:Report("Drink", "note " .. i) end
+  eq(#st.recent, 5)
+  eq(field(st.recent[1], "message"), "[PLAYER_REPORT] AddOn 'Drink': note 6")
+  eq(field(st.recent[5], "message"), "[PLAYER_REPORT] AddOn 'Drink': herbs 5678 wrong")
+  r:Capture(OWN, "")
+  eq(#st.recent, 5)
+  truthy(field(st.recent[1], "message"):find("attempt to index", 1, true), "the error is newest")
+  eq(field(st.recent[2], "message"), "[PLAYER_REPORT] AddOn 'Drink': note 6")
+end)
+
+test("snag: a player report prints no chat line", function()
+  local r, env = start()
+  r:Report("Drink", "something")
+  eq(announced(env), {})
+  eq(r.lines, 0)
+end)
+
+test("snag: reporting for an addon that doesn't use Snag", function()
+  local r, env, st = start()
+  eq(r:Report("Other", "x"), nil)
+  eq(env.printed, { TAG .. " Other doesn't use Snag." })
+  eq(#env.copies, 0)
+  eq(#st.recent, 0)
+  truthy(r:Report("Snag", "x"), "Snag itself is allowed")
+end)
+
+test("snag: player reports are scrubbed", function()
+  local r = start()
+  r:SetContext("Drink", function() return "ctx for Rénhild" end)
+  local report = r:Report("Drink", "Rénhild saw it")
+  eq(field(report, "message"), "[PLAYER_REPORT] AddOn 'Drink': <player> saw it")
+  eq(stackOf(report), "ctx for <player>")
+end)
+
+test("snag: dev player reports are marked", function()
+  local r, env, st = start()
+  st.dev = true
+  eq(field(r:Report("Drink", "x"), "dev"), "1")
+end)
+
+test("snag: /snag report opens the note box for an addon", function()
+  local r, env, st = start()
+  local said, say = sayer()
+  r:HandleSlash("report drink", say)
+  eq(#env.asks, 1)
+  eq(env.asks[1].chosen, "Drink")
+  env.asks[1].onSubmit("Drink", "x")
+  eq(#st.recent, 1)
+  truthy(field(st.recent[1], "message"):find("[PLAYER_REPORT]", 1, true))
+  r:HandleSlash("report", say)
+  eq(#env.asks, 2)
+  eq(env.asks[2].chosen, nil)
+  eq(env.asks[2].folders, r.folders)
+  r:HandleSlash("report nope", say)
+  eq(#env.asks, 2)
+  eq(env.printed[#env.printed], TAG .. " nope doesn't use Snag.")
+end)
+
+test("snag: the box after Make report clears only that report", function()
+  local r, env, st = start()
+  r:Capture("Interface/AddOns/Drink/A.lua:1: a", "")
+  r:Capture("Interface/AddOns/Drink/B.lua:1: b", "")
+  eq(#st.recent, 2)
+  local report = r:Report("Drink", "mine")
+  eq(#st.recent, 3)
+  env.copies[#env.copies].onClear()
+  eq(#st.recent, 2)
+  for _, saved in ipairs(st.recent) do truthy(saved ~= report, "the player report is gone") end
+  eq(env.copyHides, 1)
+  eq(env.printed[#env.printed], TAG .. " Report cleared.")
+  -- Clear from /snag still clears everything.
+  r:HandleSlash("", function() end)
+  env.copies[#env.copies].onClear()
+  eq(#st.recent, 0)
+end)
+
+test("snag: the note box goes when combat starts", function()
+  local r, env = start()
+  env.fire("PLAYER_REGEN_DISABLED")
+  eq(env.noteHides, 1)
+  eq(env.copyHides, 1)
+end)
+
+test("snag: a context string that is secret means no context", function()
+  local r, env = start()
+  r:SetContext("Drink", function() return "SECRET" end)
+  env.issecret = function(v) return v == "SECRET" end
+  eq(stackOf(r:Report("Drink", "one")), "")
+end)
+
+test("snag: the note is capped at 300 characters, not bytes", function()
+  local r = start()
+  local cyr = string.rep("\208\182", 400) -- 400 x U+0436
+  local msg = field(r:Report("Drink", cyr), "message")
+  local prefix = "[PLAYER_REPORT] AddOn 'Drink': "
+  eq(msg, prefix .. string.rep("\208\182", 300))
+  local short = field(r:Report("Drink", string.rep("\208\182", 250)), "message")
+  eq(short, prefix .. string.rep("\208\182", 250))
+end)
+
+test("snag: SetContext finds the folder without regard to case", function()
+  local r = start()
+  r:SetContext("drink", function() return "ctx" end)
+  eq(stackOf(r:Report("Drink", "x")), "ctx")
+  r:SetContext("DRINK", nil)
+  eq(stackOf(r:Report("Drink", "y")), "")
 end)
