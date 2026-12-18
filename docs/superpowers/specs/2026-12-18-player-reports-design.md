@@ -42,7 +42,7 @@ questions.
 - The last 30 things Coffer decided, newest last. Each line is the time (HH:MM:SS), the amount in
   copper (gold changes) or the count (item pickups), the category or origin Coffer gave it, and the
   item ID. Example lines: `14:46:20 -24 merchant spent`, `14:34:23 +1 item 2450 herbing`.
-- Then one summary line: the client, Coffer's version and whether the probe was on.
+- The summary line comes first (the client, Coffer's version and whether the probe is on), then the lines above. The exact line formats are in Coffer's plan.
 - **No player names**, neither other players' (mail senders, trade partners) nor alts'. Items appear
   as IDs.
 - To have pickups in it, Coffer keeps a small always-on ring buffer of its recent decisions (money
