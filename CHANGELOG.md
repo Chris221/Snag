@@ -1,7 +1,7 @@
 # [Snag](https://www.curseforge.com/wow/addons/snag)
 
 ## Changes
-### Unreleased
+### Changes in 1.1.0
 - Report a problem by hand: `/snag report`, or an addon's own report button
 - For authors: `SnagAPI.ReportProblem` opens the report box and `SnagAPI.SetContext` adds your own summary to player reports (see the README)
 

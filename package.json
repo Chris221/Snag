@@ -1,6 +1,6 @@
 {
   "name": "snag",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "private": true,
   "description": "Build script for the Snag addon",
   "main": "build.js",
