@@ -150,7 +150,7 @@ questions.
    - So "the last 30 things" in the context-block section above reads as up to 20 gold changes plus up to 20 pickups.
 7. **The summary line's probe flag** is whether the probe is on right now (`state.probe`).
 8. **Snag's public hook.**
-   - It is a new global `SnagAPI` table, separate from the addon's internal `Snag`, so `Start` never leaks and the name doesn't collide with others. It replaces the `Snag` global described above.
+   - It is a new global `SnagAPI` table, separate from the addon's internal `Snag`, so `Start` never leaks and the name doesn't collide with others.
    - `SnagAPI.ReportProblem("Snag")` works for Snag itself.
    - Called with a folder that isn't a Snag addon, it prints one chat line and does nothing else.
    - Coffer checks for `SnagAPI` and `SnagAPI.API`.
