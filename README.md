@@ -57,5 +57,5 @@ reported from more than one network appear there.
 - Tests: `lua tests/run.lua`. CI runs them on Lua 5.4 and 5.1 (the game's).
 - Build a zip: `npm install`, then `npm run build` (writes `build/`).
 - Release: a `release/<version>` pull request, then an annotated tag `v<version>` on the merge
-  commit. Steps in [CONTRIBUTING.md](CONTRIBUTING.md).
+  commit. Steps in [CONTRIBUTING.md](https://github.com/Chris221/Snag/blob/main/CONTRIBUTING.md).
 - `tests/fixtures/bug-groups.txt` must stay byte-identical with the site's copy in addon-bugs.
