@@ -66,7 +66,7 @@ questions.
 
 ## Snag
 
-- **A public hook for addons:** a global `Snag` table with `API = 1` and two functions.
+- **A public hook for addons:** a global table with `API = 1` and two functions (named `SnagAPI`; see the calls below).
   - `Snag.ReportProblem(folder)` opens the report box for that addon. It must be a Snag addon
     (`## X-Snag: 1`).
   - `Snag.SetContext(folder, fn)` registers a function that returns the addon's context lines as one
@@ -125,6 +125,35 @@ questions.
   - player or alt names in reports;
   - player reports on public bug lists;
   - player reports mixed into error bugs.
+
+## Calls made after the builder check (Claude's calls; Chris may overrule)
+
+1. **Snag's saved reports.**
+   - Each player report takes its own slot. It skips the group dedupe in `Reporter:promote`, which would merge notes that differ only in numbers.
+   - It doesn't use the count/dirty/re-encode path: it is encoded once, when made.
+   - Make report shows only the new report in the copy box. `/snag` still shows every saved report.
+2. **Site fingerprint:** a player report's fingerprint is its paste's SHA-256. Re-pasting the same report is caught as now, and two separate reports never merge.
+3. **Where player reports show on the site.**
+   - They are excluded on purpose (a `kind` check) from public lists and badges, not just by the two-network rule.
+   - They do show in the admin list and in the MCP tools (`list_bugs`, `get_bug`, `get_report`).
+   - `bug_summary` gives them their own counts ("player reports open").
+4. **Alert and title.**
+   - The title is the raw note with the `[PLAYER_REPORT] AddOn 'X': ` prefix removed: the first 80 characters, not normalized.
+   - The alert reads "Player report: <addon> <version>" instead of "New bug: ...".
+   - Its body is the note, the context's last 5 lines (the newest) and the summary line.
+   - The same alert settings apply as for errors.
+5. **Migration:** `kind` goes on `bugs` only, `error` or `player`, and existing rows get `error`.
+6. **Coffer's context.**
+   - Gold changes come from the existing `CofferDB.events`: its last 20 records, one line per record, labelled with `cat`.
+   - Pickups get their own buffer, `CofferDB.recentPickups`, 20 entries, written inside `Bags.Pickup`'s `add()`. That way an auto-loot flood can't push the gold changes out.
+   - The report merges both by time, newest last. A gold line has no item field.
+   - So "the last 30 things" in the context-block section above reads as up to 20 gold changes plus up to 20 pickups.
+7. **The summary line's probe flag** is whether the probe is on right now (`state.probe`).
+8. **Snag's public hook.**
+   - It is a new global `SnagAPI` table, separate from the addon's internal `Snag`, so `Start` never leaks and the name doesn't collide with others. It replaces the `Snag` global described above.
+   - `SnagAPI.ReportProblem("Snag")` works for Snag itself.
+   - Called with a folder that isn't a Snag addon, it prints one chat line and does nothing else.
+   - Coffer checks for `SnagAPI` and `SnagAPI.API`.
 
 ## Left to the builder
 
