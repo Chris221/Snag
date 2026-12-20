@@ -148,6 +148,8 @@ local function fakeEnv(o)
   function env.projectId() return 1 end
   function env.locale() return "enUS" end
   function env.time() return env.clock end
+  function env.companion() return env.helper end
+  function env.isLoggedIn() return env.loggedIn ~= false end
   function env.showCopy(text, hint, onClear, details)
     env.copies[#env.copies + 1] = { text = text, hint = hint, onClear = onClear, details = details }
   end
@@ -1034,4 +1036,33 @@ test("snag: SetContext finds the folder without regard to case", function()
   eq(stackOf(r:Report("Drink", "x")), "ctx")
   r:SetContext("DRINK", nil)
   eq(stackOf(r:Report("Drink", "y")), "")
+end)
+
+local DAY = 24 * 3600
+local function helper(o) local h = { app = "0.1.0", seen = 1764650000, sending = true } for k, v in pairs(o or {}) do h[k] = v end return h end
+
+test("snag: companion is on when fresh and sending", function()
+  local r = start({ env = { helper = helper() } })
+  eq(r:companion(), "on")
+end)
+
+test("snag: companion states", function()
+  eq(start():companion(), nil)
+  eq(start({ env = { helper = helper({ sending = false }) } }):companion(), "off")
+  eq(start({ env = { helper = helper({ seen = 1764650000 - 3 * DAY }) } }):companion(), "on")
+  eq(start({ env = { helper = helper({ seen = 1764650000 - 3 * DAY - 1 }) } }):companion(), "stale")
+  eq(start({ env = { helper = helper({ seen = 1764650000 + 5 * DAY }) } }):companion(), "on", "clock moved back")
+end)
+
+test("snag: a malformed companion global counts as absent", function()
+  for _, bad in ipairs({ "yes", helper({ seen = "1764650000" }), helper({ sending = "true" }), (function() local h = helper(); h.sending = nil; return h end)() }) do
+    local r = start({ env = { helper = bad } })
+    eq(r:companion(), nil)
+  end
+end)
+
+test("snag: an env without companion counts as absent", function()
+  local r, env = start()
+  env.companion = nil
+  eq(r:companion(), nil)
 end)

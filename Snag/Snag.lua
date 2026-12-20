@@ -18,6 +18,7 @@ local LINE = TAG .. " %s hit an error. Type /snag to copy the report."
 local MAX_RECENT = 50 -- saved reports kept
 local MAX_PASTE = 5 -- the most the site takes in one paste
 local HINT_SOME = "Newest %d of %d. Press Ctrl+C, then paste them all at bugs.chrissiena.com"
+local COMPANION_FRESH = 3 * 24 * 3600 -- the app's helper is current for this long
 local POLL_SECONDS = 5
 local MAX_LINES = 3 -- chat lines per session
 local MAX_SEEN = 100 -- distinct errors remembered per session
@@ -66,6 +67,17 @@ function Reporter:readAddons()
     end
   end
   self.folders, self.versions = folders, versions
+end
+
+-- Whether Snag Companion sends reports: "on", "off" (fresh, sending turned off), "stale" (not seen
+-- lately), or nil (absent or malformed). The second value is the helper's table.
+function Reporter:companion()
+  local get = self.env.companion
+  local info = get and get()
+  if type(info) ~= "table" or type(info.seen) ~= "number" or type(info.sending) ~= "boolean" then return nil end
+  if self.env.time() - info.seen > COMPANION_FRESH then return "stale", info end
+  if not info.sending then return "off", info end
+  return "on", info
 end
 
 function Reporter:discover()
@@ -641,6 +653,8 @@ function buildRealEnv()
   function env.projectId() return WOW_PROJECT_ID end
   function env.locale() return GetLocale() end
   function env.time() return time() end
+  function env.companion() return type(SnagCompanion) == "table" and SnagCompanion or nil end
+  function env.isLoggedIn() return IsLoggedIn() and true or false end
   -- A report's time on the player's own clock, for the Details view.
   function env.date(t) return date and date("%Y-%m-%d %H:%M", t) or nil end
   function env.ticker(seconds, fn) return C_Timer.NewTicker(seconds, fn) end
