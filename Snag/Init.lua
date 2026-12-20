@@ -44,7 +44,8 @@ frame:SetScript("OnEvent", function(self, event, name)
     if not ok then pcall(say, "couldn't start: " .. tostring(err)) end
   elseif event == "PLAYER_LOGIN" then
     self:UnregisterEvent("PLAYER_LOGIN")
-    -- Metadata is readable before an addon loads; this second read only catches late changes.
-    if ns.reporter then ns.reporter:discover() end
+    -- Metadata is readable before an addon loads; this second read only catches late changes, and
+    -- lines held back until login print now.
+    if ns.reporter then ns.reporter:OnLogin() end
   end
 end)

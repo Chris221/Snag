@@ -15,7 +15,12 @@ local HINT_ALL = "Press Ctrl+C, then paste them all at bugs.chrissiena.com"
 local COPIED = "Copied. Paste at bugs.chrissiena.com, then click Clear."
 local DETAILS_HINT = "What went wrong. Click Report to copy it."
 local LINE = TAG .. " %s hit an error. Type /snag to copy the report."
-local MAX_RECENT = 5 -- also the most the site takes in one paste
+local LINE_COMPANION = TAG .. " %s hit an error. Snag Companion sends it after you log out or /reload."
+local COMPANION_SAVED = "Saved. Snag Companion sends it after you log out or /reload."
+local MAX_RECENT = 50 -- saved reports kept
+local MAX_PASTE = 5 -- the most the site takes in one paste
+local HINT_SOME = "Newest %d of %d. Press Ctrl+C, then paste these at bugs.chrissiena.com"
+local COMPANION_FRESH = 3 * 24 * 3600 -- the app's helper is current for this long
 local POLL_SECONDS = 5
 local MAX_LINES = 3 -- chat lines per session
 local MAX_SEEN = 100 -- distinct errors remembered per session
@@ -64,6 +69,30 @@ function Reporter:readAddons()
     end
   end
   self.folders, self.versions = folders, versions
+end
+
+-- Whether Snag Companion sends reports: "on", "off" (fresh, sending turned off), "stale" (not seen
+-- lately), or nil (absent or malformed). The second value is the helper's table.
+function Reporter:companion()
+  local get = self.env.companion
+  local info = get and get()
+  if type(info) ~= "table" or type(info.seen) ~= "number" or info.seen ~= info.seen or type(info.sending) ~= "boolean" then return nil end
+  if math.abs(self.env.time() - info.seen) > COMPANION_FRESH then return "stale", info end
+  if not info.sending then return "off", info end
+  return "on", info
+end
+
+-- The status line for /snag addons and /snag help, or nil without Snag Companion.
+function Reporter:companionStatus()
+  local state, info = self:companion()
+  local app = type(info) == "table" and type(info.app) == "string" and (" " .. info.app) or ""
+  if state == "on" then return "Snag Companion" .. app .. ": on" end
+  if state == "off" then return "Snag Companion" .. app .. ": sending is off" end
+  if state == "stale" then
+    local when = self.env.date(info.seen)
+    return "Snag Companion: not running" .. (when and (" (last seen " .. tostring(when) .. ")") or "")
+  end
+  return nil
 end
 
 function Reporter:discover()
@@ -141,9 +170,14 @@ function Reporter:reportKey(report)
   local key = keys[report]
   if key == nil then
     key = Core.reportGroup(report) or false
-    if self.reportKeyCount >= 50 then -- re-encodes add strings; keep the cache small
-      keys = {}
-      self.reportKeys, self.reportKeyCount = keys, 0
+    if self.reportKeyCount >= MAX_RECENT * 2 then -- re-encodes add strings; keep only the saved ones
+      local kept, count = {}, 0
+      for _, r in ipairs(self:state().recent) do
+        local k = type(r) == "string" and keys[r]
+        if k ~= nil and kept[r] == nil then kept[r] = k; count = count + 1 end
+      end
+      keys = kept
+      self.reportKeys, self.reportKeyCount = keys, count
     end
     keys[report] = key
     self.reportKeyCount = self.reportKeyCount + 1
@@ -207,16 +241,25 @@ end
 -- nag: one line per bug on the site, at most MAX_LINES a session, none while quiet.
 function Reporter:flush()
   if #self.pending == 0 or self.env.inCombat() then return end
+  -- Before login the helper addon (loaded after Snag) may not exist yet; wait for PLAYER_LOGIN.
+  if self.env.isLoggedIn and not self.env.isLoggedIn() then return end
   local pending = self.pending
   self.pending = {}
+  local line = self:companion() == "on" and LINE_COMPANION or LINE
   for _, entry in ipairs(pending) do
     local group = self:reportKey(entry.report)
     if not self:state().quiet and self.lines < MAX_LINES and not (group and self.announced[group]) then
       if group then self.announced[group] = true end
       self.lines = self.lines + 1
-      self.env.print(LINE:format(entry.folder))
+      self.env.print(line:format(entry.folder))
     end
   end
+end
+
+-- PLAYER_LOGIN: every addon has loaded, so read the addon list again and print waiting lines.
+function Reporter:OnLogin()
+  self:guard(Reporter.discover)
+  self:guard(Reporter.flush)
 end
 
 -- Combat starts: the copy box and the note box go, so nothing keeps keyboard focus.
@@ -446,7 +489,7 @@ function Reporter:report(folder, note)
   }, env.bit)
   table.insert(st.recent, 1, report)
   while #st.recent > MAX_RECENT do table.remove(st.recent) end
-  self:showCopy(report, nil, Core.details({ report }, env.date),
+  self:showCopy(report, self:companion() == "on" and COMPANION_SAVED or nil, Core.details({ report }, env.date),
     function(me) me:clearReport(report) end)
   return report
 end
@@ -472,16 +515,20 @@ function Reporter:openReport(folder)
   self.env.askNote(self.folders, resolved, function(f, n) self:Report(f, n) end)
 end
 
--- Every saved report (up to MAX_RECENT), newest first, one per line: the site takes them in one paste.
+-- The newest MAX_PASTE saved reports, one per line: the site takes them in one paste. With more
+-- saved, the hint says how many there are; Details covers the same reports as the copy box.
 function Reporter:show(say)
   self:refresh()
-  local st, reports = self:state(), {}
-  for i = 1, math.min(#st.recent, MAX_RECENT) do
-    if type(st.recent[i]) == "string" then reports[#reports + 1] = st.recent[i] end
+  local st, reports, saved = self:state(), {}, 0
+  for i = 1, #st.recent do
+    if type(st.recent[i]) == "string" then
+      saved = saved + 1
+      if #reports < MAX_PASTE then reports[#reports + 1] = st.recent[i] end
+    end
   end
   local details = #reports > 0 and Core.details(reports, self.env.date) or nil
   if #reports > 1 then
-    self:showCopy(table.concat(reports, "\n"), HINT_ALL, details)
+    self:showCopy(table.concat(reports, "\n"), saved > MAX_PASTE and HINT_SOME:format(MAX_PASTE, saved) or HINT_ALL, details)
   elseif reports[1] then
     self:showCopy(reports[1], nil, details)
   else
@@ -512,6 +559,8 @@ function Reporter:listAddons(say)
     say(string.format("%s, reporting for %d addon%s: %s", self:selfName(), #names, #names == 1 and "" or "s",
       table.concat(names, ", ")))
   end
+  local status = self:companionStatus()
+  if status then say(status) end
 end
 
 -- Replies go through say, which adds the "[Snag] " prefix in game. Returns true when the caller
@@ -540,6 +589,8 @@ function Reporter:runSlash(args, say)
   else
     -- "help" and anything unknown.
     say(self:selfName() .. ". Usage: /snag [show | report [addon] | addons | quiet | dev | clear | crash | help]")
+    local status = self:companionStatus()
+    if status then say(status) end
   end
   return false
 end
@@ -635,6 +686,8 @@ function buildRealEnv()
   function env.projectId() return WOW_PROJECT_ID end
   function env.locale() return GetLocale() end
   function env.time() return time() end
+  function env.companion() return type(SnagCompanion) == "table" and SnagCompanion or nil end
+  function env.isLoggedIn() return IsLoggedIn() and true or false end
   -- A report's time on the player's own clock, for the Details view.
   function env.date(t) return date and date("%Y-%m-%d %H:%M", t) or nil end
   function env.ticker(seconds, fn) return C_Timer.NewTicker(seconds, fn) end

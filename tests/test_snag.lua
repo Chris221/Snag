@@ -148,6 +148,8 @@ local function fakeEnv(o)
   function env.projectId() return 1 end
   function env.locale() return "enUS" end
   function env.time() return env.clock end
+  function env.companion() return env.helper end
+  function env.isLoggedIn() return env.loggedIn ~= false end
   function env.showCopy(text, hint, onClear, details)
     env.copies[#env.copies + 1] = { text = text, hint = hint, onClear = onClear, details = details }
   end
@@ -409,13 +411,34 @@ test("snag: show with nothing captured", function()
   eq(#env.copies, 0)
 end)
 
-test("snag: recent capped at 5, newest first", function()
+-- 52 distinct errors: letters only, since digits are stripped from the dedupe key.
+local function letters(i) return string.rep("x", i) end
+
+test("snag: recent capped at 50, newest first", function()
   local r, _, st = start()
-  -- Letter suffixes: digits are stripped from the dedupe key (Ruling A8).
-  for _, s in ipairs({ "a", "b", "c", "d", "e", "f", "g" }) do r:Capture("Interface/AddOns/Drink/X.lua:1: boom" .. s, "") end
-  eq(#st.recent, 5)
-  eq(field(st.recent[1], "message"), "Interface/AddOns/Drink/X.lua:1: boomg")
-  eq(field(st.recent[5], "message"), "Interface/AddOns/Drink/X.lua:1: boomc")
+  for i = 1, 52 do r:Capture("Interface/AddOns/Drink/X.lua:1: boom" .. letters(i), "") end
+  eq(#st.recent, 50)
+  eq(field(st.recent[1], "message"), "Interface/AddOns/Drink/X.lua:1: boom" .. letters(52))
+  eq(field(st.recent[50], "message"), "Interface/AddOns/Drink/X.lua:1: boom" .. letters(3))
+end)
+
+test("snag: show copies the newest 5 of many and says so", function()
+  local r, env, st = start()
+  for i = 1, 7 do r:Capture("Interface/AddOns/Drink/X.lua:1: boom" .. letters(i), "") end
+  r:HandleSlash("show", function() end)
+  local copy = env.copies[#env.copies]
+  eq(copy.text, table.concat({ st.recent[1], st.recent[2], st.recent[3], st.recent[4], st.recent[5] }, "\n"))
+  eq(copy.hint, "Newest 5 of 7. Press Ctrl+C, then paste these at bugs.chrissiena.com")
+  local _, n = copy.details:gsub("boomx", "")
+  eq(n, 5, "details cover the same 5")
+end)
+
+test("snag: player reports share the 50 cap", function()
+  local r, _, st = start()
+  for i = 1, 50 do r:Capture("Interface/AddOns/Drink/X.lua:1: boom" .. letters(i), "") end
+  r:Report("Drink", "looks wrong")
+  eq(#st.recent, 50)
+  truthy(field(st.recent[1], "message"):find("[PLAYER_REPORT]", 1, true))
 end)
 
 -- Saved reports outlive the session, and every session writes a new string for the same error:
@@ -907,14 +930,14 @@ test("snag: player reports take their own slots", function()
   r:Report("Drink", "herbs 1234 wrong")
   r:Report("Drink", "herbs 5678 wrong")
   eq(#st.recent, 2)
-  for i = 3, 6 do r:Report("Drink", "note " .. i) end
-  eq(#st.recent, 5)
-  eq(field(st.recent[1], "message"), "[PLAYER_REPORT] AddOn 'Drink': note 6")
-  eq(field(st.recent[5], "message"), "[PLAYER_REPORT] AddOn 'Drink': herbs 5678 wrong")
+  for i = 3, 51 do r:Report("Drink", "note " .. letters(i)) end
+  eq(#st.recent, 50)
+  eq(field(st.recent[1], "message"), "[PLAYER_REPORT] AddOn 'Drink': note " .. letters(51))
+  eq(field(st.recent[50], "message"), "[PLAYER_REPORT] AddOn 'Drink': herbs 5678 wrong")
   r:Capture(OWN, "")
-  eq(#st.recent, 5)
+  eq(#st.recent, 50)
   truthy(field(st.recent[1], "message"):find("attempt to index", 1, true), "the error is newest")
-  eq(field(st.recent[2], "message"), "[PLAYER_REPORT] AddOn 'Drink': note 6")
+  eq(field(st.recent[2], "message"), "[PLAYER_REPORT] AddOn 'Drink': note " .. letters(51))
 end)
 
 test("snag: a player report prints no chat line", function()
@@ -1013,4 +1036,129 @@ test("snag: SetContext finds the folder without regard to case", function()
   eq(stackOf(r:Report("Drink", "x")), "ctx")
   r:SetContext("DRINK", nil)
   eq(stackOf(r:Report("Drink", "y")), "")
+end)
+
+local DAY = 24 * 3600
+local function helper(o) local h = { app = "0.1.0", seen = 1764650000, sending = true } for k, v in pairs(o or {}) do h[k] = v end return h end
+
+test("snag: companion is on when fresh and sending", function()
+  local r = start({ env = { helper = helper() } })
+  eq(r:companion(), "on")
+end)
+
+test("snag: a repeating error with 50 saved reports does not re-decode them all", function()
+  local r, env, st, ns = start()
+  for i = 1, 50 do r:Capture("Interface/AddOns/Drink/X.lua:1: boom" .. letters(i), "") end
+  eq(#st.recent, 50)
+  local calls, real = 0, ns.Core.reportGroup
+  ns.Core.reportGroup = function(s) calls = calls + 1 return real(s) end
+  for _ = 1, 10 do
+    env.clock = env.clock + 1
+    for _ = 1, 5 do r:Capture("Interface/AddOns/Drink/X.lua:1: boom" .. letters(50), "") end
+  end
+  ns.Core.reportGroup = real
+  truthy(calls <= 15, "reportGroup calls: " .. calls)
+end)
+
+test("snag: companion states", function()
+  eq(start():companion(), nil)
+  eq(start({ env = { helper = helper({ sending = false }) } }):companion(), "off")
+  eq(start({ env = { helper = helper({ seen = 1764650000 - 3 * DAY }) } }):companion(), "on")
+  eq(start({ env = { helper = helper({ seen = 1764650000 - 3 * DAY - 1 }) } }):companion(), "stale")
+  eq(start({ env = { helper = helper({ seen = 1764650000 + DAY }) } }):companion(), "on", "clock moved back")
+  eq(start({ env = { helper = helper({ seen = 1764650000 + 3 * DAY + 1 }) } }):companion(), "stale", "far future")
+  eq(start({ env = { helper = helper({ seen = 0 / 0 }) } }):companion(), nil, "NaN")
+end)
+
+test("snag: a malformed companion global counts as absent", function()
+  for _, bad in ipairs({ "yes", helper({ seen = "1764650000" }), helper({ sending = "true" }), (function() local h = helper(); h.sending = nil; return h end)() }) do
+    local r = start({ env = { helper = bad } })
+    eq(r:companion(), nil)
+  end
+end)
+
+test("snag: an env without companion counts as absent", function()
+  local r, env = start()
+  env.companion = nil
+  eq(r:companion(), nil)
+end)
+
+local function COMPANION_LINE(folder) return TAG .. " " .. folder .. " hit an error. Snag Companion sends it after you log out or /reload." end
+
+test("snag: companion mode changes the chat line", function()
+  local _, env = start({ env = { helper = helper() } })
+  env.handler(OWN)
+  eq(env.printed, { COMPANION_LINE("Drink") })
+end)
+
+test("snag: a stale or non-sending companion keeps today's line", function()
+  for _, h in ipairs({ helper({ sending = false }), helper({ seen = 1764650000 - 4 * DAY }) }) do
+    local _, env = start({ env = { helper = h } })
+    env.handler(OWN)
+    eq(env.printed, { LINE("Drink") })
+  end
+end)
+
+test("snag: lines wait for login and use the helper loaded by then", function()
+  local r, env = start({ env = { loggedIn = false } })
+  env.handler(OWN)
+  eq(env.printed, {})
+  env.loggedIn = true
+  env.helper = helper()
+  r:OnLogin()
+  eq(env.printed, { COMPANION_LINE("Drink") })
+end)
+
+test("snag: quiet and the 3-line limit hold in companion mode", function()
+  local r, env, st = start({ env = { helper = helper() } })
+  for _, s in ipairs({ "a", "b", "c", "d" }) do r:Capture("Interface/AddOns/Drink/X.lua:1: boom" .. s, "") end
+  eq(#env.printed, 3)
+  st.quiet = true
+  r:Capture("Interface/AddOns/Drink/Y.lua:1: other", "")
+  eq(#env.printed, 3)
+end)
+
+test("snag: a player report in companion mode says it will be sent", function()
+  local r, env = start({ env = { helper = helper() } })
+  r:Report("Drink", "looks wrong")
+  eq(env.copies[#env.copies].hint, "Saved. Snag Companion sends it after you log out or /reload.")
+end)
+
+test("snag: addons and help show Snag Companion's status", function()
+  local cases = {
+    { helper(), "Snag Companion 0.1.0: on" },
+    { helper({ sending = false }), "Snag Companion 0.1.0: sending is off" },
+    { helper({ seen = 1764650000 - 4 * DAY }), "Snag Companion: not running (last seen at " .. (1764650000 - 4 * DAY) .. ")" },
+  }
+  for _, c in ipairs(cases) do
+    for _, cmd in ipairs({ "addons", "help" }) do
+      local r = start({ env = { helper = c[1] } })
+      local said, say = sayer()
+      r:HandleSlash(cmd, say)
+      eq(said[#said], c[2], cmd)
+    end
+  end
+end)
+
+test("snag: status lines without an app version or a date", function()
+  local cases = {
+    { helper({ app = false }), nil, "Snag Companion: on" },
+    { helper({ app = false, sending = false }), nil, "Snag Companion: sending is off" },
+    { helper({ seen = 1764650000 - 4 * DAY }), function() return nil end, "Snag Companion: not running" },
+  }
+  for _, c in ipairs(cases) do
+    local r = start({ env = { helper = c[1] } })
+    if c[2] then r.env.date = c[2] end
+    eq(r:companionStatus(), c[3])
+  end
+end)
+
+test("snag: no status line without Snag Companion", function()
+  local r = start()
+  local said, say = sayer()
+  r:HandleSlash("addons", say)
+  eq(#said, 1)
+  said, say = sayer()
+  r:HandleSlash("help", say)
+  eq(#said, 1)
 end)

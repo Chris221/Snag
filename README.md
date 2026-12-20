@@ -28,6 +28,8 @@ The first time an addon hits an error in a session, one line appears in chat:
 
 At most one line per bug and three per session, and nothing during combat.
 
+With the Snag Companion app installed and running, the chat line tells you the report is sent after you log out or /reload, so there is nothing to copy and paste. `/snag addons` and `/snag help` show whether the app is on, sending is off, or it hasn't run lately. Without the app, everything works as above.
+
 Want to see what went wrong before you paste? Click **Details** in the copy box. Each saved report
 shows as readable text: the addon and version, how many times it happened and when, the error
 message, and the first lines of the stack. Click **Report** to go back and copy.
