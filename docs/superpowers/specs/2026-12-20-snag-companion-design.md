@@ -328,12 +328,12 @@ reports, retries without it. Other errors: `400 {"error":"bad_request"}` (bad JS
 - `GET /app/latest.json`, Tauri's static update manifest for the live version:
   `{"version":"0.1.0","notes":"...","pub_date":"<RFC 3339>","platforms":{"windows-x86_64":
   {"signature":"<.sig contents>","url":"https://bugs.chrissiena.com/app/files/0.1.0/<file>"}}}`.
-  With `?channel=test` and an admin's `app` token: the newest draft if newer than live, else live.
-  With no live version: `204`.
+  With `?channel=test` and an admin's `app` token: the newest draft if newer than live (or if nothing is live), else live.
+  With no live version (and no test channel): `204`. All JSON POSTs carry `Content-Type: application/json`, else `400 bad_request`.
 - `GET /app/files/<version>/<file>`: the installer. Drafts only with an admin's `app` token.
 - `POST /api/app/versions`, token required (kind `upload`), `multipart/form-data`: `version`
   (semver), `notes`, `signature` (the `.sig` contents), `file` (the NSIS setup `.exe`).
   `201 {"version":"0.1.0","status":"draft"}`; `409 {"error":"exists"}` if that version exists.
 - Browser pages (HTML): `/app/connect?code=` (signed in: shows the code, a token-name field
   prefilled "Snag Companion", Allow and Deny), `/app/download` (live version, unlinked until part
-  4), `/admin/app` (versions list, Make live / roll back).
+  4), `/admin/app` (versions list, Make live / roll back, and a Download link for any version, admin session only, for the first install of a draft).
