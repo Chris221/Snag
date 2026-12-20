@@ -56,7 +56,7 @@ The repo exists (private, created 2026-12-20): https://github.com/Chris221/SnagC
   - [x] Tools installed (Rust under the runner's own `.cargo`/`.rustup`, Node, VS C++ tools,
     WebView2).
   - [x] Registered and online 2026-12-20: `SNAG-COMPANION` in `C:\actions-runner-snag-companion`,
-    a service as NETWORK SERVICE, labels self-hosted, Windows, X64, tauri.
+    a service as LocalSystem, labels self-hosted, Windows, X64, tauri.
   - [ ] When you want builds on it, set the repo variable `WINDOWS_RUNNER` to `["self-hosted","Windows","tauri"]` (Settings →
     Secrets and variables → Actions → Variables). Removing the variable goes back to GitHub's
     runner.
