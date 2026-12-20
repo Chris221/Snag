@@ -40,13 +40,13 @@ The repo exists (private, created 2026-12-20): https://github.com/Chris221/SnagC
      Check with `gh secret list -R Chris221/SnagCompanion`: both names should be listed.
   4. Tell Claude it's done. Claude reads `snag-companion.key.pub` itself (the public key is not
      secret; it goes into the app so the app can check signatures) and never opens the private key.
-- [ ] **Site upload token** (before the first app release, after the site part is deployed).
-  On bugs.chrissiena.com, Settings → tokens, make an **upload** token named "SnagCompanion
-  releases". Add it as the repo secret `BUGS_UPLOAD_TOKEN`.
-- [ ] **Dependabot**: Settings → Code security → turn on Dependabot alerts and security updates
-  (Claude adds `dependabot.yml`).
-- [ ] **Ruleset on main** like the addon repos (pull request required, the CI checks required,
-  admin bypass). Claude will tell you the check names once CI has run once.
+- [ ] **Site upload token** (before the first app release). Not possible yet: the site doesn't
+  have upload tokens until its part is deployed. Claude will tell you when it is. Then, on
+  bugs.chrissiena.com, Settings → tokens, make an **upload** token named "SnagCompanion
+  releases" and add it as the repo secret `BUGS_UPLOAD_TOKEN`.
+- [x] **Dependabot**: alerts and security updates on (done 2026-12-20; Claude adds `dependabot.yml`).
+- **Ruleset on main**: Claude sets it up (pull request required, the CI checks required, admin
+  bypass) once the app's CI has run once and the check names exist. Nothing for you to do.
 
 ### Runners
 
