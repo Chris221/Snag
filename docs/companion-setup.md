@@ -11,7 +11,7 @@ first app release** are needed before the app's release workflow can run.
 
 The repo exists (private, created 2026-12-20): https://github.com/Chris221/SnagCompanion.
 
-- [ ] **Updater signing key** (before the first app release). This key signs every self-update; the
+- [x] **Updater signing key** (before the first app release). This key signs every self-update; the
   app only installs updates signed with it. Never paste the key file or its password into a chat.
   1. Make the key. In PowerShell (if npx asks to install `@tauri-apps/cli`, say yes):
      ```powershell
