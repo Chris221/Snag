@@ -52,13 +52,12 @@ The repo exists (private, created 2026-12-20): https://github.com/Chris221/SnagC
 
 - For now the workflows run on GitHub's Windows runner. Private repos use Actions minutes, and
   Windows minutes count double.
-- In progress 2026-12-20: a separate session ("SnagCompanion Runner") is registering the runner
-  (`C:\actions-runner-snag-companion`, service as SYSTEM, labels self-hosted, Windows, X64, tauri),
-  told how the workflows build. Leave `WINDOWS_RUNNER` unset until it shows Online.
-- The workflows read the repo variable `WINDOWS_RUNNER`. When your other computer's runner is up:
-  - [ ] Install Rust (rustup), Node LTS, the Visual Studio C++ Build Tools and WebView2 on it.
-  - [ ] Register it as a runner for Chris221/SnagCompanion with an extra label, e.g. `tauri`.
-  - [ ] Set the repo variable `WINDOWS_RUNNER` to `["self-hosted","Windows","tauri"]` (Settings →
+- The workflows read the repo variable `WINDOWS_RUNNER`. Your other computer's runner:
+  - [x] Tools installed (Rust under the runner's own `.cargo`/`.rustup`, Node, VS C++ tools,
+    WebView2).
+  - [x] Registered and online 2026-12-20: `SNAG-COMPANION` in `C:\actions-runner-snag-companion`,
+    a service as NETWORK SERVICE, labels self-hosted, Windows, X64, tauri.
+  - [ ] When you want builds on it, set the repo variable `WINDOWS_RUNNER` to `["self-hosted","Windows","tauri"]` (Settings →
     Secrets and variables → Actions → Variables). Removing the variable goes back to GitHub's
     runner.
 - macOS and Linux builds (later, not planned yet) would add a macOS and a Linux runner in the same
