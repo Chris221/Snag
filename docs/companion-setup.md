@@ -50,16 +50,13 @@ The repo exists (private, created 2026-12-20): https://github.com/Chris221/SnagC
 
 ### Runners
 
-- For now the workflows run on GitHub's Windows runner. Private repos use Actions minutes, and
-  Windows minutes count double.
-- The workflows read the repo variable `WINDOWS_RUNNER`. Your other computer's runner:
+- Every Windows job runs on your own runner, named in the workflows as
+  `runs-on: [self-hosted, Windows, X64, tauri]` (the way addon-bugs names its runner). If that PC
+  is off, builds wait in the queue until it's back.
   - [x] Tools installed (Rust under the runner's own `.cargo`/`.rustup`, Node, VS C++ tools,
     WebView2).
   - [x] Registered and online 2026-12-20: `SNAG-COMPANION` in `C:\actions-runner-snag-companion`,
     a service as LocalSystem, labels self-hosted, Windows, X64, tauri.
-  - [ ] When you want builds on it, set the repo variable `WINDOWS_RUNNER` to `["self-hosted","Windows","tauri"]` (Settings →
-    Secrets and variables → Actions → Variables). Removing the variable goes back to GitHub's
-    runner.
 - macOS and Linux builds (later, not planned yet) would add a macOS and a Linux runner in the same
   way. A Mac build that opens without warnings also needs an Apple Developer account (Chris has one)
   to sign and notarize it.

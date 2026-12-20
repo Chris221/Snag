@@ -246,8 +246,7 @@ One screen:
 
 - Repo `Chris221/SnagCompanion` (private), same standard as the addon repos where it applies:
   Dependabot, CI on pull requests (Rust build, clippy and tests), LF line endings.
-- Build jobs run on `${{ vars.WINDOWS_RUNNER }}` (a JSON label list) when that repo variable is
-  set, else GitHub's `windows-latest`, so moving to Chris's own runner is a variable change.
+- Build jobs run on Chris's own runner: `runs-on: [self-hosted, Windows, X64, tauri]`.
 - A `vX.Y.Z` tag builds the installer in GitHub Actions, signs the update, and uploads both to the
   site with the upload token as a draft. Chris tries it and clicks Make live.
 
