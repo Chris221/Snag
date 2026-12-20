@@ -15,6 +15,8 @@ local HINT_ALL = "Press Ctrl+C, then paste them all at bugs.chrissiena.com"
 local COPIED = "Copied. Paste at bugs.chrissiena.com, then click Clear."
 local DETAILS_HINT = "What went wrong. Click Report to copy it."
 local LINE = TAG .. " %s hit an error. Type /snag to copy the report."
+local LINE_COMPANION = TAG .. " %s hit an error. Snag Companion sends it after you log out or /reload."
+local COMPANION_SAVED = "Saved. Snag Companion sends it after you log out or /reload."
 local MAX_RECENT = 50 -- saved reports kept
 local MAX_PASTE = 5 -- the most the site takes in one paste
 local HINT_SOME = "Newest %d of %d. Press Ctrl+C, then paste them all at bugs.chrissiena.com"
@@ -221,16 +223,25 @@ end
 -- nag: one line per bug on the site, at most MAX_LINES a session, none while quiet.
 function Reporter:flush()
   if #self.pending == 0 or self.env.inCombat() then return end
+  -- Before login the helper addon (loaded after Snag) may not exist yet; wait for PLAYER_LOGIN.
+  if self.env.isLoggedIn and not self.env.isLoggedIn() then return end
   local pending = self.pending
   self.pending = {}
+  local line = self:companion() == "on" and LINE_COMPANION or LINE
   for _, entry in ipairs(pending) do
     local group = self:reportKey(entry.report)
     if not self:state().quiet and self.lines < MAX_LINES and not (group and self.announced[group]) then
       if group then self.announced[group] = true end
       self.lines = self.lines + 1
-      self.env.print(LINE:format(entry.folder))
+      self.env.print(line:format(entry.folder))
     end
   end
+end
+
+-- PLAYER_LOGIN: every addon has loaded, so read the addon list again and print waiting lines.
+function Reporter:OnLogin()
+  self:guard(Reporter.discover)
+  self:guard(Reporter.flush)
 end
 
 -- Combat starts: the copy box and the note box go, so nothing keeps keyboard focus.
@@ -460,7 +471,7 @@ function Reporter:report(folder, note)
   }, env.bit)
   table.insert(st.recent, 1, report)
   while #st.recent > MAX_RECENT do table.remove(st.recent) end
-  self:showCopy(report, nil, Core.details({ report }, env.date),
+  self:showCopy(report, self:companion() == "on" and COMPANION_SAVED or nil, Core.details({ report }, env.date),
     function(me) me:clearReport(report) end)
   return report
 end

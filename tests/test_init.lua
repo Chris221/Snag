@@ -64,6 +64,7 @@ local function withGame(fn, o)
     debugstack = function() return "" end,
     bit = bit, print = function(m) world.printed[#world.printed + 1] = m end,
     InCombatLockdown = function() return world.combat end,
+    IsLoggedIn = function() return world.loggedIn ~= false end,
     IsControlKeyDown = function() return world.ctrl end, IsMetaKeyDown = false,
     BugGrabber = false, EventRegistry = false, issecretvalue = false,
     UnitName = function() return "Bob" end,
@@ -157,6 +158,16 @@ test("init: PLAYER_LOGIN reads the addon list again", function()
     w.fire("PLAYER_LOGIN")
     eq(w.ns.reporter.versions.Late, "3")
   end, { addons = { { "Drink", { ["X-Snag"] = "1", Version = "1.2.0" } } } })
+end)
+
+test("init: PLAYER_LOGIN calls OnLogin", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    local calls = 0
+    w.ns.reporter.OnLogin = function() calls = calls + 1 end
+    w.fire("PLAYER_LOGIN")
+    eq(calls, 1)
+  end)
 end)
 
 test("init: /snag replies in chat with the [Snag] prefix", function()

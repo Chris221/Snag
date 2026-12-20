@@ -1066,3 +1066,44 @@ test("snag: an env without companion counts as absent", function()
   env.companion = nil
   eq(r:companion(), nil)
 end)
+
+local function COMPANION_LINE(folder) return TAG .. " " .. folder .. " hit an error. Snag Companion sends it after you log out or /reload." end
+
+test("snag: companion mode changes the chat line", function()
+  local _, env = start({ env = { helper = helper() } })
+  env.handler(OWN)
+  eq(env.printed, { COMPANION_LINE("Drink") })
+end)
+
+test("snag: a stale or non-sending companion keeps today's line", function()
+  for _, h in ipairs({ helper({ sending = false }), helper({ seen = 1764650000 - 4 * DAY }) }) do
+    local _, env = start({ env = { helper = h } })
+    env.handler(OWN)
+    eq(env.printed, { LINE("Drink") })
+  end
+end)
+
+test("snag: lines wait for login and use the helper loaded by then", function()
+  local r, env = start({ env = { loggedIn = false } })
+  env.handler(OWN)
+  eq(env.printed, {})
+  env.loggedIn = true
+  env.helper = helper()
+  r:OnLogin()
+  eq(env.printed, { COMPANION_LINE("Drink") })
+end)
+
+test("snag: quiet and the 3-line limit hold in companion mode", function()
+  local r, env, st = start({ env = { helper = helper() } })
+  for _, s in ipairs({ "a", "b", "c", "d" }) do r:Capture("Interface/AddOns/Drink/X.lua:1: boom" .. s, "") end
+  eq(#env.printed, 3)
+  st.quiet = true
+  r:Capture("Interface/AddOns/Drink/Y.lua:1: other", "")
+  eq(#env.printed, 3)
+end)
+
+test("snag: a player report in companion mode says it will be sent", function()
+  local r, env = start({ env = { helper = helper() } })
+  r:Report("Drink", "looks wrong")
+  eq(env.copies[#env.copies].hint, "Saved. Snag Companion sends it after you log out or /reload.")
+end)
