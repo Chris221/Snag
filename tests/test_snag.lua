@@ -409,13 +409,34 @@ test("snag: show with nothing captured", function()
   eq(#env.copies, 0)
 end)
 
-test("snag: recent capped at 5, newest first", function()
+-- 52 distinct errors: letters only, since digits are stripped from the dedupe key.
+local function letters(i) return string.rep("x", i) end
+
+test("snag: recent capped at 50, newest first", function()
   local r, _, st = start()
-  -- Letter suffixes: digits are stripped from the dedupe key (Ruling A8).
-  for _, s in ipairs({ "a", "b", "c", "d", "e", "f", "g" }) do r:Capture("Interface/AddOns/Drink/X.lua:1: boom" .. s, "") end
-  eq(#st.recent, 5)
-  eq(field(st.recent[1], "message"), "Interface/AddOns/Drink/X.lua:1: boomg")
-  eq(field(st.recent[5], "message"), "Interface/AddOns/Drink/X.lua:1: boomc")
+  for i = 1, 52 do r:Capture("Interface/AddOns/Drink/X.lua:1: boom" .. letters(i), "") end
+  eq(#st.recent, 50)
+  eq(field(st.recent[1], "message"), "Interface/AddOns/Drink/X.lua:1: boom" .. letters(52))
+  eq(field(st.recent[50], "message"), "Interface/AddOns/Drink/X.lua:1: boom" .. letters(3))
+end)
+
+test("snag: show copies the newest 5 of many and says so", function()
+  local r, env, st = start()
+  for i = 1, 7 do r:Capture("Interface/AddOns/Drink/X.lua:1: boom" .. letters(i), "") end
+  r:HandleSlash("show", function() end)
+  local copy = env.copies[#env.copies]
+  eq(copy.text, table.concat({ st.recent[1], st.recent[2], st.recent[3], st.recent[4], st.recent[5] }, "\n"))
+  eq(copy.hint, "Newest 5 of 7. Press Ctrl+C, then paste them all at bugs.chrissiena.com")
+  local _, n = copy.details:gsub("boomx", "")
+  eq(n, 5, "details cover the same 5")
+end)
+
+test("snag: player reports share the 50 cap", function()
+  local r, _, st = start()
+  for i = 1, 50 do r:Capture("Interface/AddOns/Drink/X.lua:1: boom" .. letters(i), "") end
+  r:Report("Drink", "looks wrong")
+  eq(#st.recent, 50)
+  truthy(field(st.recent[1], "message"):find("[PLAYER_REPORT]", 1, true))
 end)
 
 -- Saved reports outlive the session, and every session writes a new string for the same error:
@@ -907,14 +928,14 @@ test("snag: player reports take their own slots", function()
   r:Report("Drink", "herbs 1234 wrong")
   r:Report("Drink", "herbs 5678 wrong")
   eq(#st.recent, 2)
-  for i = 3, 6 do r:Report("Drink", "note " .. i) end
-  eq(#st.recent, 5)
-  eq(field(st.recent[1], "message"), "[PLAYER_REPORT] AddOn 'Drink': note 6")
-  eq(field(st.recent[5], "message"), "[PLAYER_REPORT] AddOn 'Drink': herbs 5678 wrong")
+  for i = 3, 51 do r:Report("Drink", "note " .. letters(i)) end
+  eq(#st.recent, 50)
+  eq(field(st.recent[1], "message"), "[PLAYER_REPORT] AddOn 'Drink': note " .. letters(51))
+  eq(field(st.recent[50], "message"), "[PLAYER_REPORT] AddOn 'Drink': herbs 5678 wrong")
   r:Capture(OWN, "")
-  eq(#st.recent, 5)
+  eq(#st.recent, 50)
   truthy(field(st.recent[1], "message"):find("attempt to index", 1, true), "the error is newest")
-  eq(field(st.recent[2], "message"), "[PLAYER_REPORT] AddOn 'Drink': note 6")
+  eq(field(st.recent[2], "message"), "[PLAYER_REPORT] AddOn 'Drink': note " .. letters(51))
 end)
 
 test("snag: a player report prints no chat line", function()

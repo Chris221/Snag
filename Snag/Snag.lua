@@ -15,7 +15,9 @@ local HINT_ALL = "Press Ctrl+C, then paste them all at bugs.chrissiena.com"
 local COPIED = "Copied. Paste at bugs.chrissiena.com, then click Clear."
 local DETAILS_HINT = "What went wrong. Click Report to copy it."
 local LINE = TAG .. " %s hit an error. Type /snag to copy the report."
-local MAX_RECENT = 5 -- also the most the site takes in one paste
+local MAX_RECENT = 50 -- saved reports kept
+local MAX_PASTE = 5 -- the most the site takes in one paste
+local HINT_SOME = "Newest %d of %d. Press Ctrl+C, then paste them all at bugs.chrissiena.com"
 local POLL_SECONDS = 5
 local MAX_LINES = 3 -- chat lines per session
 local MAX_SEEN = 100 -- distinct errors remembered per session
@@ -472,16 +474,20 @@ function Reporter:openReport(folder)
   self.env.askNote(self.folders, resolved, function(f, n) self:Report(f, n) end)
 end
 
--- Every saved report (up to MAX_RECENT), newest first, one per line: the site takes them in one paste.
+-- The newest MAX_PASTE saved reports, one per line: the site takes them in one paste. With more
+-- saved, the hint says how many there are; Details covers the same reports as the copy box.
 function Reporter:show(say)
   self:refresh()
-  local st, reports = self:state(), {}
-  for i = 1, math.min(#st.recent, MAX_RECENT) do
-    if type(st.recent[i]) == "string" then reports[#reports + 1] = st.recent[i] end
+  local st, reports, saved = self:state(), {}, 0
+  for i = 1, #st.recent do
+    if type(st.recent[i]) == "string" then
+      saved = saved + 1
+      if #reports < MAX_PASTE then reports[#reports + 1] = st.recent[i] end
+    end
   end
   local details = #reports > 0 and Core.details(reports, self.env.date) or nil
   if #reports > 1 then
-    self:showCopy(table.concat(reports, "\n"), HINT_ALL, details)
+    self:showCopy(table.concat(reports, "\n"), saved > MAX_PASTE and HINT_SOME:format(MAX_PASTE, saved) or HINT_ALL, details)
   elseif reports[1] then
     self:showCopy(reports[1], nil, details)
   else
