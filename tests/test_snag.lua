@@ -428,7 +428,7 @@ test("snag: show copies the newest 5 of many and says so", function()
   r:HandleSlash("show", function() end)
   local copy = env.copies[#env.copies]
   eq(copy.text, table.concat({ st.recent[1], st.recent[2], st.recent[3], st.recent[4], st.recent[5] }, "\n"))
-  eq(copy.hint, "Newest 5 of 7. Press Ctrl+C, then paste them all at bugs.chrissiena.com")
+  eq(copy.hint, "Newest 5 of 7. Press Ctrl+C, then paste these at bugs.chrissiena.com")
   local _, n = copy.details:gsub("boomx", "")
   eq(n, 5, "details cover the same 5")
 end)
@@ -1046,12 +1046,28 @@ test("snag: companion is on when fresh and sending", function()
   eq(r:companion(), "on")
 end)
 
+test("snag: a repeating error with 50 saved reports does not re-decode them all", function()
+  local r, env, st, ns = start()
+  for i = 1, 50 do r:Capture("Interface/AddOns/Drink/X.lua:1: boom" .. letters(i), "") end
+  eq(#st.recent, 50)
+  local calls, real = 0, ns.Core.reportGroup
+  ns.Core.reportGroup = function(s) calls = calls + 1 return real(s) end
+  for _ = 1, 10 do
+    env.clock = env.clock + 1
+    for _ = 1, 5 do r:Capture("Interface/AddOns/Drink/X.lua:1: boom" .. letters(50), "") end
+  end
+  ns.Core.reportGroup = real
+  truthy(calls <= 15, "reportGroup calls: " .. calls)
+end)
+
 test("snag: companion states", function()
   eq(start():companion(), nil)
   eq(start({ env = { helper = helper({ sending = false }) } }):companion(), "off")
   eq(start({ env = { helper = helper({ seen = 1764650000 - 3 * DAY }) } }):companion(), "on")
   eq(start({ env = { helper = helper({ seen = 1764650000 - 3 * DAY - 1 }) } }):companion(), "stale")
-  eq(start({ env = { helper = helper({ seen = 1764650000 + 5 * DAY }) } }):companion(), "on", "clock moved back")
+  eq(start({ env = { helper = helper({ seen = 1764650000 + DAY }) } }):companion(), "on", "clock moved back")
+  eq(start({ env = { helper = helper({ seen = 1764650000 + 3 * DAY + 1 }) } }):companion(), "stale", "far future")
+  eq(start({ env = { helper = helper({ seen = 0 / 0 }) } }):companion(), nil, "NaN")
 end)
 
 test("snag: a malformed companion global counts as absent", function()
@@ -1121,6 +1137,19 @@ test("snag: addons and help show Snag Companion's status", function()
       r:HandleSlash(cmd, say)
       eq(said[#said], c[2], cmd)
     end
+  end
+end)
+
+test("snag: status lines without an app version or a date", function()
+  local cases = {
+    { helper({ app = false }), nil, "Snag Companion: on" },
+    { helper({ app = false, sending = false }), nil, "Snag Companion: sending is off" },
+    { helper({ seen = 1764650000 - 4 * DAY }), function() return nil end, "Snag Companion: not running" },
+  }
+  for _, c in ipairs(cases) do
+    local r = start({ env = { helper = c[1] } })
+    if c[2] then r.env.date = c[2] end
+    eq(r:companionStatus(), c[3])
   end
 end)
 

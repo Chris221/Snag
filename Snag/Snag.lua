@@ -19,7 +19,7 @@ local LINE_COMPANION = TAG .. " %s hit an error. Snag Companion sends it after y
 local COMPANION_SAVED = "Saved. Snag Companion sends it after you log out or /reload."
 local MAX_RECENT = 50 -- saved reports kept
 local MAX_PASTE = 5 -- the most the site takes in one paste
-local HINT_SOME = "Newest %d of %d. Press Ctrl+C, then paste them all at bugs.chrissiena.com"
+local HINT_SOME = "Newest %d of %d. Press Ctrl+C, then paste these at bugs.chrissiena.com"
 local COMPANION_FRESH = 3 * 24 * 3600 -- the app's helper is current for this long
 local POLL_SECONDS = 5
 local MAX_LINES = 3 -- chat lines per session
@@ -76,8 +76,8 @@ end
 function Reporter:companion()
   local get = self.env.companion
   local info = get and get()
-  if type(info) ~= "table" or type(info.seen) ~= "number" or type(info.sending) ~= "boolean" then return nil end
-  if self.env.time() - info.seen > COMPANION_FRESH then return "stale", info end
+  if type(info) ~= "table" or type(info.seen) ~= "number" or info.seen ~= info.seen or type(info.sending) ~= "boolean" then return nil end
+  if math.abs(self.env.time() - info.seen) > COMPANION_FRESH then return "stale", info end
   if not info.sending then return "off", info end
   return "on", info
 end
@@ -85,9 +85,13 @@ end
 -- The status line for /snag addons and /snag help, or nil without Snag Companion.
 function Reporter:companionStatus()
   local state, info = self:companion()
-  if state == "on" then return "Snag Companion " .. tostring(info.app) .. ": on" end
-  if state == "off" then return "Snag Companion " .. tostring(info.app) .. ": sending is off" end
-  if state == "stale" then return "Snag Companion: not running (last seen " .. tostring(self.env.date(info.seen)) .. ")" end
+  local app = type(info) == "table" and type(info.app) == "string" and (" " .. info.app) or ""
+  if state == "on" then return "Snag Companion" .. app .. ": on" end
+  if state == "off" then return "Snag Companion" .. app .. ": sending is off" end
+  if state == "stale" then
+    local when = self.env.date(info.seen)
+    return "Snag Companion: not running" .. (when and (" (last seen " .. tostring(when) .. ")") or "")
+  end
   return nil
 end
 
@@ -166,9 +170,14 @@ function Reporter:reportKey(report)
   local key = keys[report]
   if key == nil then
     key = Core.reportGroup(report) or false
-    if self.reportKeyCount >= 50 then -- re-encodes add strings; keep the cache small
-      keys = {}
-      self.reportKeys, self.reportKeyCount = keys, 0
+    if self.reportKeyCount >= MAX_RECENT * 2 then -- re-encodes add strings; keep only the saved ones
+      local kept, count = {}, 0
+      for _, r in ipairs(self:state().recent) do
+        local k = type(r) == "string" and keys[r]
+        if k ~= nil and kept[r] == nil then kept[r] = k; count = count + 1 end
+      end
+      keys = kept
+      self.reportKeys, self.reportKeyCount = keys, count
     end
     keys[report] = key
     self.reportKeyCount = self.reportKeyCount + 1

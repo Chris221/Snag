@@ -18,7 +18,7 @@
 - Exact copy (the `%s` is the addon folder):
   - chat line: `|cffff7a3c[Snag]|r %s hit an error. Snag Companion sends it after you log out or /reload.`
   - player-report copy box hint: `Saved. Snag Companion sends it after you log out or /reload.`
-  - copy box hint with more than 5 saved: `Newest 5 of %d. Press Ctrl+C, then paste them all at bugs.chrissiena.com`
+  - copy box hint with more than 5 saved: `Newest 5 of %d. Press Ctrl+C, then paste these at bugs.chrissiena.com`
   - status line, on: `Snag Companion %s: on` (the app version)
   - status line, not sending: `Snag Companion %s: sending is off`
   - status line, stale: `Snag Companion: not running (last seen %s)` (`env.date(seen)`)
@@ -66,7 +66,7 @@ test("snag: show copies the newest 5 of many and says so", function()
   r:HandleSlash("show", function() end)
   local copy = env.copies[#env.copies]
   eq(copy.text, table.concat({ st.recent[1], st.recent[2], st.recent[3], st.recent[4], st.recent[5] }, "\n"))
-  eq(copy.hint, "Newest 5 of 7. Press Ctrl+C, then paste them all at bugs.chrissiena.com")
+  eq(copy.hint, "Newest 5 of 7. Press Ctrl+C, then paste these at bugs.chrissiena.com")
   local _, n = copy.details:gsub("boomx", "")
   eq(n, 5, "details cover the same 5")
 end)
@@ -89,7 +89,7 @@ Expected: the three new tests FAIL (`#st.recent` is 5; hint is the old one).
 
 - [ ] **Step 3: Implement**
 
-`MAX_RECENT = 50`; new `MAX_PASTE = 5 -- the most the site takes in one paste`; `local HINT_SOME = "Newest %d of %d. Press Ctrl+C, then paste them all at bugs.chrissiena.com"`. `promote` and `report` keep capping at `MAX_RECENT`. `show` takes the first `MAX_PASTE` strings, and uses `HINT_SOME:format(MAX_PASTE, saved)` when more than `MAX_PASTE` strings are saved, else today's hints. Update the comment on `show`.
+`MAX_RECENT = 50`; new `MAX_PASTE = 5 -- the most the site takes in one paste`; `local HINT_SOME = "Newest %d of %d. Press Ctrl+C, then paste these at bugs.chrissiena.com"`. `promote` and `report` keep capping at `MAX_RECENT`. `show` takes the first `MAX_PASTE` strings, and uses `HINT_SOME:format(MAX_PASTE, saved)` when more than `MAX_PASTE` strings are saved, else today's hints. Update the comment on `show`.
 
 - [ ] **Step 4: Run the tests**
 

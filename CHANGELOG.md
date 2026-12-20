@@ -4,6 +4,7 @@
 ### Changes in 1.2.0
 - Keeps up to 50 saved reports; `/snag` copies the newest 5
 - Works with the Snag Companion app: no copy and paste when it's running. `/snag addons` and `/snag help` show whether it is on
+
 ### Changes in 1.1.0
 - Report a problem by hand: `/snag report`, or an addon's own report button
 - For authors: `SnagAPI.ReportProblem` opens the report box and `SnagAPI.SetContext` adds your own summary to player reports (see the README)
