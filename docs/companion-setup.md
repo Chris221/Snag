@@ -63,9 +63,10 @@ The repo exists (private, created 2026-12-20): https://github.com/Chris221/SnagC
 
 ## The site: Chris221/addon-bugs
 
-- [ ] **Bigger uploads on the host** (before the first app release). An installer is several MB,
-  above PHP's usual limits. cPanel → Select PHP Version → Options: set `upload_max_filesize` and
-  `post_max_size` to at least `64M`.
+- [x] **Bigger uploads on the host** (done 2026-12-20: `upload_max_filesize` 1024M,
+  `post_max_size` 64M). Optional: raise `post_max_size` to `128M` (cPanel → Select PHP Version →
+  Options) so an upload over the site's own 64 MB cap gets a clear "too large" answer instead of a
+  vaguer error.
 - Deploys stay as today (Actions → Deploy, target `all`); the new database tables are made by the
   deploy's migration step. Nothing to add to `config.php`.
 
