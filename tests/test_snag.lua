@@ -1107,3 +1107,29 @@ test("snag: a player report in companion mode says it will be sent", function()
   r:Report("Drink", "looks wrong")
   eq(env.copies[#env.copies].hint, "Saved. Snag Companion sends it after you log out or /reload.")
 end)
+
+test("snag: addons and help show Snag Companion's status", function()
+  local cases = {
+    { helper(), "Snag Companion 0.1.0: on" },
+    { helper({ sending = false }), "Snag Companion 0.1.0: sending is off" },
+    { helper({ seen = 1764650000 - 4 * DAY }), "Snag Companion: not running (last seen at " .. (1764650000 - 4 * DAY) .. ")" },
+  }
+  for _, c in ipairs(cases) do
+    for _, cmd in ipairs({ "addons", "help" }) do
+      local r = start({ env = { helper = c[1] } })
+      local said, say = sayer()
+      r:HandleSlash(cmd, say)
+      eq(said[#said], c[2], cmd)
+    end
+  end
+end)
+
+test("snag: no status line without Snag Companion", function()
+  local r = start()
+  local said, say = sayer()
+  r:HandleSlash("addons", say)
+  eq(#said, 1)
+  said, say = sayer()
+  r:HandleSlash("help", say)
+  eq(#said, 1)
+end)

@@ -82,6 +82,15 @@ function Reporter:companion()
   return "on", info
 end
 
+-- The status line for /snag addons and /snag help, or nil without Snag Companion.
+function Reporter:companionStatus()
+  local state, info = self:companion()
+  if state == "on" then return "Snag Companion " .. tostring(info.app) .. ": on" end
+  if state == "off" then return "Snag Companion " .. tostring(info.app) .. ": sending is off" end
+  if state == "stale" then return "Snag Companion: not running (last seen " .. tostring(self.env.date(info.seen)) .. ")" end
+  return nil
+end
+
 function Reporter:discover()
   self:guard(Reporter.readAddons)
 end
@@ -541,6 +550,8 @@ function Reporter:listAddons(say)
     say(string.format("%s, reporting for %d addon%s: %s", self:selfName(), #names, #names == 1 and "" or "s",
       table.concat(names, ", ")))
   end
+  local status = self:companionStatus()
+  if status then say(status) end
 end
 
 -- Replies go through say, which adds the "[Snag] " prefix in game. Returns true when the caller
@@ -569,6 +580,8 @@ function Reporter:runSlash(args, say)
   else
     -- "help" and anything unknown.
     say(self:selfName() .. ". Usage: /snag [show | report [addon] | addons | quiet | dev | clear | crash | help]")
+    local status = self:companionStatus()
+    if status then say(status) end
   end
   return false
 end
