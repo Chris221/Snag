@@ -266,6 +266,19 @@ One screen:
   supports.
 - The site will then host addons as well as bugs; the bugs.chrissiena.com name may change later.
 
+### Telling players about the app (with the public release)
+
+Snag only mentions the app once it can be downloaded, and only where a player is already looking:
+
+- The copy box (`/snag`) shows one quiet tip while it has reports to paste, for example
+  "Tip: Snag Companion can send these for you. bugs.chrissiena.com/app". That is the moment a
+  player is pasting by hand. The tip is not shown in companion mode.
+- `/snag help` gets one line saying the app exists, when the app isn't running.
+- The README and the addon-site pages get a short paragraph.
+- Never in the first-error chat line, never a popup, and never more than once a session. The chat
+  line is the one thing every player sees; an addon that nags on errors gets uninstalled.
+- Players who never open the copy box never see the tip.
+
 ## Left to the builder
 
 - Rust crates for file watching, HTTP and JSON; the exact local record format.
