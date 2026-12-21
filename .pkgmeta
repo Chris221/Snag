@@ -18,6 +18,7 @@ ignore:
   - package.json
   - package-lock.json
   - RELEASE_NOTES.md
+  - upload-reply.json
 
 # Written by tools/release-notes.sh before packaging: just this version's CHANGELOG.md section.
 manual-changelog:
