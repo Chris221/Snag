@@ -17,7 +17,7 @@ The first time an addon hits an error in a session, one line appears in chat:
 
 | Command | What it does |
 |---|---|
-| `/snag` | Opens the copy box with every saved report (up to 5), one per line. Press Ctrl+C and paste them all at bugs.chrissiena.com, then click Clear so they aren't sent twice. |
+| `/snag` | Opens the copy box with the newest 5 saved reports, one per line (Snag keeps up to 50). Press Ctrl+C and paste them all at bugs.chrissiena.com, then click Clear so they aren't sent twice. |
 | `/snag report [addon]` | Opens a one-line box: say what went wrong and click Make report. The copy box then shows just that report. Without an addon name you pick one in the box. |
 | `/snag addons` | Shows Snag's version and lists the addons that use it, with their versions. An installed addon that is turned off shows as "not loaded". |
 | `/snag quiet` | Turns the chat line off (or back on). Errors are still saved for `/snag`. |
@@ -27,8 +27,6 @@ The first time an addon hits an error in a session, one line appears in chat:
 | `/snag help` | Shows Snag's version and lists the commands. |
 
 At most one line per bug and three per session, and nothing during combat.
-
-With the Snag Companion app installed and running, the chat line tells you the report is sent after you log out or /reload, so there is nothing to copy and paste. `/snag addons` and `/snag help` show whether the app is on, sending is off, or it hasn't run lately. Without the app, everything works as above.
 
 Want to see what went wrong before you paste? Click **Details** in the copy box. Each saved report
 shows as readable text: the addon and version, how many times it happened and when, the error
