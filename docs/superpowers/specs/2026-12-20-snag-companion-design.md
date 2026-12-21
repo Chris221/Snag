@@ -274,7 +274,10 @@ Snag only mentions the app once it can be downloaded, and only where a player is
   "Tip: Snag Companion can send these for you. bugs.chrissiena.com/app". That is the moment a
   player is pasting by hand. The tip is not shown in companion mode.
 - `/snag help` gets one line saying the app exists, when the app isn't running.
-- The README and the addon-site pages get a short paragraph.
+- The README and the addon-site pages get a short paragraph. Snag 1.2.0 shipped the app support without it; the
+  paragraph to put back, with the download link added: "With the Snag Companion app installed and running, the chat line tells you the report is sent after you log out or /reload, so there is nothing to copy and paste. `/snag addons` and `/snag help` show whether the app is on, sending is off, or it hasn't run lately. Without the app, everything works as above." The
+  changelog line for that release: "Works with the Snag Companion app: no copy and paste when it's running.
+  `/snag addons` and `/snag help` show whether it is on."
 - Never in the first-error chat line, never a popup, and never more than once a session. The chat
   line is the one thing every player sees; an addon that nags on errors gets uninstalled.
 - Players who never open the copy box never see the tip.
