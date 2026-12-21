@@ -40,13 +40,16 @@ The repo exists (private, created 2026-12-20): https://github.com/Chris221/SnagC
      Check with `gh secret list -R Chris221/SnagCompanion`: both names should be listed.
   4. Tell Claude it's done. Claude reads `snag-companion.key.pub` itself (the public key is not
      secret; it goes into the app so the app can check signatures) and never opens the private key.
-- [ ] **Site upload token** (before the first app release). Not possible yet: the site doesn't
-  have upload tokens until its part is deployed. Claude will tell you when it is. Then, on
-  bugs.chrissiena.com, Settings → tokens, make an **upload** token named "SnagCompanion
-  releases" and add it as the repo secret `BUGS_UPLOAD_TOKEN`.
+- [ ] **Site upload token** (before the first app release). **Doable now**: the site's part was
+  deployed 2026-12-21. On bugs.chrissiena.com: Settings → AI access and apps, make a token with
+  Kind **Upload** named "SnagCompanion releases". Copy it (it's shown once), then:
+  ```powershell
+  gh secret set BUGS_UPLOAD_TOKEN -R Chris221/SnagCompanion
+  ```
+  It asks for the value (hidden as you type). The token only works while your account is an admin.
 - [x] **Dependabot**: alerts and security updates on (done 2026-12-20; Claude adds `dependabot.yml`).
-- **Ruleset on main**: Claude sets it up (pull request required, the CI checks required, admin
-  bypass) once the app's CI has run once and the check names exist. Nothing for you to do.
+- [x] **Ruleset on main**: done by Claude 2026-12-20 ("main: PRs with passing tests": pull request
+  required, the `rust` check required, admin bypass). Nothing for you to do.
 
 ### Runners
 
@@ -65,8 +68,9 @@ The repo exists (private, created 2026-12-20): https://github.com/Chris221/SnagC
 
 - [x] **Bigger uploads on the host** (done 2026-12-20: `upload_max_filesize` 1024M,
   `post_max_size` 512M, above the site's own 64 MB cap, so oversized uploads get a clear answer).
-- Deploys stay as today (Actions → Deploy, target `all`); the new database tables are made by the
-  deploy's migration step. Nothing to add to `config.php`.
+- [x] **Deployed** 2026-12-21 (PR #24, Deploy target `app`; the migration made the new tables).
+  Deploys stay as today (Actions → Deploy). Nothing to add to `config.php`: the new rate limits
+  have defaults.
 
 ## Snag: Chris221/Snag
 
