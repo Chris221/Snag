@@ -39,3 +39,9 @@ jobs:
       # Packager master, not @v2: the v2 tag (v2.7.0) skips Forever and Titan on WoWInterface.
       # Forever uploads there landed after it (a515f75, 8b152ed). Back to @v2 once a tag has them.
       - uses: BigWigsMods/packager@e45e037683fa92761a836be9f35833248e813c16
+
+      # A draft of the same zip for the Snag Companion app. Make it live on the site.
+      - name: Upload to the Snag Companion site
+        env:
+          BUGS_UPLOAD_TOKEN: ${{ secrets.BUGS_UPLOAD_TOKEN }}
+        run: bash tools/upload-to-site.sh Snag "$GITHUB_REF_NAME"
