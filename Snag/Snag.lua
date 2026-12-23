@@ -20,7 +20,9 @@ local COMPANION_SAVED = "Saved. Snag Companion sends it after you log out or /re
 local MAX_RECENT = 50 -- saved reports kept
 local MAX_PASTE = 5 -- the most the site takes in one paste
 local HINT_SOME = "Newest %d of %d. Press Ctrl+C, then paste these at bugs.chrissiena.com"
-local COMPANION_FRESH = 3 * 24 * 3600 -- the app's helper is current for this long
+local DAY = 24 * 3600
+local COMPANION_FRESH = DAY -- the app rewrites its helper hourly, so it hasn't run for a day when that is older
+local APP_LINE = TAG .. " Snag Companion isn't running, so %s waiting. Start it from the Start menu."
 local POLL_SECONDS = 5
 local MAX_LINES = 3 -- chat lines per session
 local MAX_SEEN = 100 -- distinct errors remembered per session
@@ -256,9 +258,29 @@ function Reporter:flush()
   end
 end
 
+-- At login, for a player who has Snag Companion: say when it hasn't run for a day. At most once a
+-- day (SnagDB.appLine is when), none while quiet, and after the fight for a login in combat.
+function Reporter:checkApp()
+  local state, info = self:companion()
+  local st, now = self:state(), self.env.time()
+  local last = type(st.appLine) == "number" and st.appLine or 0
+  if state ~= "stale" or st.quiet or (last <= now and now - last < DAY) then return end
+  self.appLine = APP_LINE:format(info.sending and "error reports and addon updates are" or "addon updates are")
+  self:sayAppLine()
+end
+
+function Reporter:sayAppLine()
+  if not self.appLine or self.env.inCombat() then return end
+  local line = self.appLine
+  self.appLine = nil
+  self:state().appLine = self.env.time()
+  self.env.print(line)
+end
+
 -- PLAYER_LOGIN: every addon has loaded, so read the addon list again and print waiting lines.
 function Reporter:OnLogin()
   self:guard(Reporter.discover)
+  self:guard(Reporter.checkApp)
   self:guard(Reporter.flush)
 end
 
@@ -403,7 +425,10 @@ end
 -- Events go to Snag's own frame only; UIParent keeps its blocked-action popup.
 function Reporter:hook()
   local env = self.env
-  env.registerEvent("PLAYER_REGEN_ENABLED", function() self:guard(Reporter.flush) end)
+  env.registerEvent("PLAYER_REGEN_ENABLED", function()
+    self:guard(Reporter.sayAppLine)
+    self:guard(Reporter.flush)
+  end)
   env.registerEvent("PLAYER_REGEN_DISABLED", function() self:guard(Reporter.onCombat) end)
   env.registerEvent("PLAYER_LOGOUT", function() self:guard(Reporter.refresh) end)
   -- Blocked actions, BugGrabber or not: one canonical English message.

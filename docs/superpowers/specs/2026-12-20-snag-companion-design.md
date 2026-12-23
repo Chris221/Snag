@@ -81,7 +81,7 @@ what has been decided about part 4.
   "Send automatically" switch is off or first run isn't finished. *(Call made after the builder
   check: without it, a player who turned sending off would get neither the app nor the `/snag` line.)*
 - Snag is in **companion mode** when `SnagCompanion` exists, `sending` is true and `seen` is within
-  the last **3 days** of `time()`. Otherwise it behaves exactly as today. The helper loads after
+  the last **day** of `time()` (3 days until 2026-12-22). Otherwise it behaves exactly as today. The helper loads after
   Snag, so Snag checks at `PLAYER_LOGIN` (or when it first prints a line), not while it loads. So an app that was quit or
   uninstalled, or a helper left behind, never silences the `/snag` line for long.
 - Snag must not refer to any file that may be missing. Missing files listed in a TOC become reported
@@ -98,6 +98,18 @@ what has been decided about part 4.
 - `/snag addons` and `/snag help` show "Snag Companion <version>: on" or "not running (last seen
   <date>)".
 - Nothing else changes: the report format, scrubbing, dev mode, the copy box and Details all stay.
+
+### When the app isn't running (added 2026-12-22)
+
+For players who have the app only (its helper is there): at login, when `seen` is more than a day old,
+one chat line:
+
+`[Snag] Snag Companion isn't running, so error reports and addon updates are waiting. Start it from the Start menu.`
+
+- With sending turned off it names only addon updates.
+- At most once a day for the whole account (`SnagDB.appLine` keeps when), none in combat (it comes
+  after the fight), and `/snag quiet` turns it off. It doesn't count toward the three error lines.
+- The uninstaller removes the helper, so the line stops with it.
 
 ## Part 2: The site
 
