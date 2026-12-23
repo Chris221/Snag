@@ -1,6 +1,11 @@
 # [Snag](https://www.curseforge.com/wow/addons/snag)
 
 ## Changes
+### Changes in 1.3.0
+- Works with [Snag Companion](https://bugs.chrissiena.com/app/download), a free Windows app that sends your reports for you: nothing to copy and paste while it runs. `/snag addons` and `/snag help` show whether it is on
+- If you have the app and it hasn't run for a day, one line at login says so, at most once a day
+- The copy box and `/snag help` mention the app if you don't have it. Nothing pops up, and the chat lines about errors stay as they were
+
 ### Changes in 1.2.0
 - Keeps up to 50 saved reports; `/snag` copies the newest 5
 

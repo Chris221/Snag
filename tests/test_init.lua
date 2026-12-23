@@ -221,6 +221,25 @@ test("init: Ctrl+C in the copy box points at Clear; Clear empties the reports an
   end)
 end)
 
+test("init: the copy box shows the tip about the app the first time only, and none on a Mac", function()
+  for _, mac in ipairs({ false, true }) do
+    withGame(function(w)
+      local old = rawget(_G, "IsMacClient")
+      rawset(_G, "IsMacClient", function() return mac end)
+      w.fire("ADDON_LOADED", "Snag")
+      w.handler("Interface/AddOns/Drink/Logic.lua:88: x")
+      SlashCmdList.SNAG("")
+      local copy
+      for _, f in ipairs(w.frames) do if rawget(f, "box") then copy = f end end
+      local first = copy.tip.textValue
+      SlashCmdList.SNAG("")
+      rawset(_G, "IsMacClient", old)
+      eq(first ~= "", not mac)
+      eq(copy.tip.textValue, "")
+    end)
+  end
+end)
+
 test("init: Details shows the reports as colored text and Report goes back to the copy box", function()
   withGame(function(w)
     w.fire("ADDON_LOADED", "Snag")
