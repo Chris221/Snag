@@ -23,6 +23,10 @@ local HINT_SOME = "Newest %d of %d. Press Ctrl+C, then paste these at bugs.chris
 local DAY = 24 * 3600
 local COMPANION_FRESH = DAY -- the app rewrites its helper hourly, so it hasn't run for a day when that is older
 local APP_LINE = TAG .. " Snag Companion isn't running, so %s waiting. Start it from the Start menu."
+-- Where a player without the app hears of it: in the copy box, while pasting by hand, and in /snag help. Never in an
+-- error's chat line, which every player sees.
+local APP_TIP = "Tip: Snag Companion can send your reports for you. Get it at bugs.chrissiena.com/app"
+local APP_HELP = "Snag Companion, a free Windows app, sends your reports for you: bugs.chrissiena.com/app"
 local POLL_SECONDS = 5
 local MAX_LINES = 3 -- chat lines per session
 local MAX_SEEN = 100 -- distinct errors remembered per session
@@ -95,6 +99,11 @@ function Reporter:companionStatus()
     return "Snag Companion: not running" .. (when and (" (last seen " .. tostring(when) .. ")") or "")
   end
   return nil
+end
+
+-- Whether to tell of the app: only a player who doesn't have it and could run it.
+function Reporter:couldUseApp()
+  return self:companion() == nil and not (self.env.isMac and self.env.isMac())
 end
 
 function Reporter:discover()
@@ -293,7 +302,12 @@ end
 -- The copy box's Clear button: the player has pasted the reports, so they go. onClear(self)
 -- replaces the default (all saved reports) when the box shows only some of them.
 function Reporter:showCopy(report, hint, details, onClear)
-  self.env.showCopy(report, hint or HINT, function() self:guard(onClear or Reporter.clearFromBox) end, details)
+  local tip = nil
+  if not self.tipped and self:couldUseApp() then
+    self.tipped = true -- once a session
+    tip = APP_TIP
+  end
+  self.env.showCopy(report, hint or HINT, function() self:guard(onClear or Reporter.clearFromBox) end, details, tip)
 end
 
 function Reporter:clear()
@@ -615,7 +629,11 @@ function Reporter:runSlash(args, say)
     -- "help" and anything unknown.
     say(self:selfName() .. ". Usage: /snag [show | report [addon] | addons | quiet | dev | clear | crash | help]")
     local status = self:companionStatus()
-    if status then say(status) end
+    if status then
+      say(status)
+    elseif self:couldUseApp() then
+      say(APP_HELP)
+    end
   end
   return false
 end
@@ -712,6 +730,7 @@ function buildRealEnv()
   function env.locale() return GetLocale() end
   function env.time() return time() end
   function env.companion() return type(SnagCompanion) == "table" and SnagCompanion or nil end
+  function env.isMac() return IsMacClient and IsMacClient() and true or false end
   function env.isLoggedIn() return IsLoggedIn() and true or false end
   -- A report's time on the player's own clock, for the Details view.
   function env.date(t) return date and date("%Y-%m-%d %H:%M", t) or nil end
@@ -752,7 +771,7 @@ function buildRealEnv()
     return f
   end
 
-  function env.showCopy(text, hint, onClear, details)
+  function env.showCopy(text, hint, onClear, details, tip)
     if not copyFrame then
       local f = panel(520, 260)
       f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -813,6 +832,10 @@ function buildRealEnv()
       detailsButton:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 16)
       detailsButton:SetScript("OnClick", function() f.showDetails(not f.detailsShown) end)
       f.detailsButton = detailsButton
+      -- Small and gray, between the two buttons.
+      f.tip = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+      f.tip:SetPoint("BOTTOM", f, "BOTTOM", 0, 14)
+      f.tip:SetWidth(280)
 
       -- Details on: read it. Off: the report, selected and ready to copy.
       function f.showDetails(on)
@@ -841,6 +864,7 @@ function buildRealEnv()
     copyFrame.baseHint = hint
     copyFrame.detailsText:SetText(details or "")
     if details then copyFrame.detailsButton:Show() else copyFrame.detailsButton:Hide() end
+    copyFrame.tip:SetText(tip or "")
     copyFrame:Show()
     copyFrame.box:SetText(text)
     copyFrame.showDetails(false)

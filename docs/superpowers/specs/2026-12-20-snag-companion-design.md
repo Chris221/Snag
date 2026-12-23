@@ -280,7 +280,9 @@ One screen:
 
 ### Telling players about the app (with the public release)
 
-Snag only mentions the app once it can be downloaded, and only where a player is already looking:
+Built in Snag 1.3.0 (2026-12-23), with `bugs.chrissiena.com/app` leading to the download page. Never on a Mac, which can't run
+the app, nor for a player who has it. Snag only mentions the app once it can be downloaded, and only where a player is already
+looking:
 
 - The copy box (`/snag`) shows one quiet tip while it has reports to paste, for example
   "Tip: Snag Companion can send these for you. bugs.chrissiena.com/app". That is the moment a

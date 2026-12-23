@@ -150,8 +150,9 @@ local function fakeEnv(o)
   function env.time() return env.clock end
   function env.companion() return env.helper end
   function env.isLoggedIn() return env.loggedIn ~= false end
-  function env.showCopy(text, hint, onClear, details)
-    env.copies[#env.copies + 1] = { text = text, hint = hint, onClear = onClear, details = details }
+  function env.isMac() return env.mac end
+  function env.showCopy(text, hint, onClear, details, tip)
+    env.copies[#env.copies + 1] = { text = text, hint = hint, onClear = onClear, details = details, tip = tip }
   end
   function env.askNote(folders, chosen, onSubmit)
     env.asks[#env.asks + 1] = { folders = folders, chosen = chosen, onSubmit = onSubmit }
@@ -806,8 +807,8 @@ test("snag: quiet, dev, clear, crash, usage", function()
   truthy(not ok and tostring(err):find("Snag test error", 1, true))
   r:Capture("Interface/AddOns/Drink/A.lua:1: a", "")
   r:HandleSlash("clear", say); eq(#st.recent, 0)
-  r:HandleSlash("nope", say); eq(said[#said], "Snag 1.0.0. Usage: /snag [show | report [addon] | addons | quiet | dev | clear | crash | help]")
-  r:HandleSlash("help", say); eq(said[#said], "Snag 1.0.0. Usage: /snag [show | report [addon] | addons | quiet | dev | clear | crash | help]")
+  r:HandleSlash("nope", say); eq(said[#said - 1], "Snag 1.0.0. Usage: /snag [show | report [addon] | addons | quiet | dev | clear | crash | help]")
+  r:HandleSlash("help", say); eq(said[#said - 1], "Snag 1.0.0. Usage: /snag [show | report [addon] | addons | quiet | dev | clear | crash | help]")
 end)
 
 test("snag: /snag addons lists the addons that use Snag, with versions, not Snag itself", function()
@@ -840,6 +841,7 @@ test("snag: without its own version (TOC unread), the lines leave it out", funct
   local said, say = sayer()
   r:HandleSlash("addons", say)
   r:HandleSlash("help", say)
+  table.remove(said) -- help's line about the app
   eq(said, { "Snag, reporting for 1 addon: Drink 1.2.0", "Snag. Usage: /snag [show | report [addon] | addons | quiet | dev | clear | crash | help]" })
 end)
 
@@ -1118,6 +1120,73 @@ test("snag: quiet and the 3-line limit hold in companion mode", function()
   eq(#env.printed, 3)
 end)
 
+local TIP = "Tip: Snag Companion can send your reports for you. Get it at bugs.chrissiena.com/app"
+local HELP_TIP = "Snag Companion, a free Windows app, sends your reports for you: bugs.chrissiena.com/app"
+
+-- What /snag help says, a line each.
+local function helpLines(r)
+  local out = {}
+  r:HandleSlash("help", function(line) out[#out + 1] = line end)
+  return out
+end
+
+test("snag: the copy box tells of the app once a session", function()
+  local r, env = start({ state = { recent = { "!Snag:1:a:1", "!Snag:1:b:2" } } })
+  local say = function() end
+  r:HandleSlash("", say)
+  eq(env.copies[1].tip, TIP)
+  eq(env.copies[1].hint, "Press Ctrl+C, then paste them all at bugs.chrissiena.com", "the hint stays what to do")
+  r:HandleSlash("", say)
+  eq(env.copies[2].tip, nil)
+  eq(r:report("Drink", "It broke") ~= nil, true)
+  eq(env.copies[3].tip, nil)
+end)
+
+test("snag: a report made by hand can bring the tip too", function()
+  local r, env = start()
+  r:report("Drink", "It broke")
+  eq(env.copies[1].tip, TIP)
+end)
+
+test("snag: no reports, no tip, and it is kept for when there are", function()
+  local state = { recent = {} }
+  local r, env = start({ state = state })
+  r:HandleSlash("", function() end)
+  eq(#env.copies, 0)
+  state.recent[1] = "!Snag:1:a:1"
+  r:HandleSlash("", function() end)
+  eq(env.copies[1].tip, TIP)
+end)
+
+test("snag: a player who has the app, or can't run it, gets no tip", function()
+  for name, extra in pairs({
+    on = { helper = helper() },
+    off = { helper = helper({ sending = false }) },
+    stale = { helper = helper({ seen = 1764650000 - 9 * DAY }) },
+    mac = { mac = true },
+  }) do
+    local r, env = start({ env = extra, state = { recent = { "!Snag:1:a:1" } } })
+    r:HandleSlash("", function() end)
+    eq(env.copies[1].tip, nil, name)
+    for _, line in ipairs(helpLines(r)) do eq(line:find("bugs.chrissiena.com/app", 1, true), nil, name) end
+  end
+end)
+
+test("snag: help has one line about the app, each time", function()
+  local r = start()
+  for _ = 1, 2 do
+    local lines = helpLines(r)
+    eq(#lines, 2)
+    eq(lines[2], HELP_TIP)
+  end
+end)
+
+test("snag: an error's chat line never tells of the app", function()
+  local r, env = start()
+  env.handler(OWN)
+  eq(env.printed, { LINE("Drink") })
+end)
+
 test("snag: a player report in companion mode says it will be sent", function()
   local r, env = start({ env = { helper = helper() } })
   r:Report("Drink", "looks wrong")
@@ -1160,7 +1229,7 @@ test("snag: no status line without Snag Companion", function()
   eq(#said, 1)
   said, say = sayer()
   r:HandleSlash("help", say)
-  eq(#said, 1)
+  for _, line in ipairs(said) do eq(line:find("^Snag Companion[ :]") and line:find(": on", 1, true), nil) end
 end)
 
 local NOT_RUNNING = TAG .. " Snag Companion isn't running, so error reports and addon updates are waiting. Start it from the Start menu."
