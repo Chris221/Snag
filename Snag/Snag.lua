@@ -25,7 +25,7 @@ local COMPANION_FRESH = DAY -- the app rewrites its helper hourly, so it hasn't 
 local APP_LINE = TAG .. " Snag Companion isn't running, so %s waiting. Start it from the Start menu."
 -- Where a player without the app hears of it: in the copy box, while pasting by hand, and in /snag help. Never in an
 -- error's chat line, which every player sees.
-local APP_TIP = "Tip: Snag Companion can send your reports for you. Get it at bugs.chrissiena.com/app"
+local APP_TIP = "Tip: Snag Companion can send your reports for you.\nGet it at bugs.chrissiena.com/app"
 local APP_HELP = "Snag Companion, a free Windows app, sends your reports for you: bugs.chrissiena.com/app"
 local POLL_SECONDS = 5
 local MAX_LINES = 3 -- chat lines per session
