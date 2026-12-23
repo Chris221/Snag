@@ -1063,10 +1063,10 @@ end)
 test("snag: companion states", function()
   eq(start():companion(), nil)
   eq(start({ env = { helper = helper({ sending = false }) } }):companion(), "off")
-  eq(start({ env = { helper = helper({ seen = 1764650000 - 3 * DAY }) } }):companion(), "on")
-  eq(start({ env = { helper = helper({ seen = 1764650000 - 3 * DAY - 1 }) } }):companion(), "stale")
+  eq(start({ env = { helper = helper({ seen = 1764650000 - DAY }) } }):companion(), "on")
+  eq(start({ env = { helper = helper({ seen = 1764650000 - DAY - 1 }) } }):companion(), "stale")
   eq(start({ env = { helper = helper({ seen = 1764650000 + DAY }) } }):companion(), "on", "clock moved back")
-  eq(start({ env = { helper = helper({ seen = 1764650000 + 3 * DAY + 1 }) } }):companion(), "stale", "far future")
+  eq(start({ env = { helper = helper({ seen = 1764650000 + DAY + 1 }) } }):companion(), "stale", "far future")
   eq(start({ env = { helper = helper({ seen = 0 / 0 }) } }):companion(), nil, "NaN")
 end)
 
@@ -1161,4 +1161,78 @@ test("snag: no status line without Snag Companion", function()
   said, say = sayer()
   r:HandleSlash("help", say)
   eq(#said, 1)
+end)
+
+local NOT_RUNNING = TAG .. " Snag Companion isn't running, so error reports and addon updates are waiting. Start it from the Start menu."
+
+test("snag: login says when the app hasn't run for a day, once a day", function()
+  local r, env, st = start({ env = { helper = helper({ seen = 1764650000 - DAY - 1 }) } })
+  r:OnLogin()
+  eq(env.printed, { NOT_RUNNING })
+  -- A /reload or another character later that day.
+  env.clock = env.clock + DAY - 1
+  r:OnLogin()
+  eq(#env.printed, 1)
+  local r2, env2 = start({ state = st, env = { helper = helper({ seen = 1764650000 - 5 * DAY }), clock = 1764650000 + DAY } })
+  r2:OnLogin()
+  eq(env2.printed, { NOT_RUNNING }, "the next day, from the saved time")
+end)
+
+test("snag: nothing about the app at login while it runs, isn't installed or /snag quiet is on", function()
+  local old = helper({ seen = 1764650000 - 2 * DAY })
+  for _, o in ipairs({
+    { env = { helper = helper() } },
+    { env = { helper = helper({ sending = false }) } },
+    { env = {} },
+    { env = { helper = "yes" } },
+    { env = { helper = old }, state = { dev = false, quiet = true, recent = {} } },
+  }) do
+    local r, env, st = start(o)
+    r:OnLogin()
+    eq(env.printed, {})
+    eq(st.appLine, nil, "said nothing, so nothing is kept")
+  end
+end)
+
+test("snag: with sending off, only addon updates wait", function()
+  local r, env = start({ env = { helper = helper({ seen = 1764650000 - 2 * DAY, sending = false }) } })
+  r:OnLogin()
+  eq(env.printed, { TAG .. " Snag Companion isn't running, so addon updates are waiting. Start it from the Start menu." })
+end)
+
+test("snag: a login in combat says it after the fight", function()
+  local r, env = start({ env = { helper = helper({ seen = 1764650000 - 2 * DAY }), combat = true } })
+  r:OnLogin()
+  eq(env.printed, {})
+  env.combat = false; env.fire("PLAYER_REGEN_ENABLED")
+  eq(env.printed, { NOT_RUNNING })
+  env.fire("PLAYER_REGEN_ENABLED")
+  eq(#env.printed, 1)
+end)
+
+test("snag: a fight before login, or an app that goes stale mid-session, says nothing", function()
+  local r, env = start({ env = { helper = helper({ seen = 1764650000 - 2 * DAY }), loggedIn = false } })
+  env.fire("PLAYER_REGEN_ENABLED")
+  eq(env.printed, {})
+  local r2, env2 = start({ env = { helper = helper() } })
+  r2:OnLogin()
+  env2.clock = env2.clock + 2 * DAY
+  env2.fire("PLAYER_REGEN_ENABLED")
+  eq(env2.printed, {})
+end)
+
+test("snag: a saved time that is junk or in the future doesn't silence the line", function()
+  for _, bad in ipairs({ "soon", 0 / 0, 1764650000 + 9 * DAY }) do
+    local r, env, st = start({ state = { dev = false, quiet = false, recent = {}, appLine = bad }, env = { helper = helper({ seen = 1764650000 - 2 * DAY }) } })
+    r:OnLogin()
+    eq(env.printed, { NOT_RUNNING })
+    eq(st.appLine, 1764650000)
+  end
+end)
+
+test("snag: the line doesn't use up the error lines", function()
+  local r, env = start({ env = { helper = helper({ seen = 1764650000 - 2 * DAY }) } })
+  r:OnLogin()
+  for _, x in ipairs({ "a", "b", "c", "d" }) do r:Capture("Interface/AddOns/Drink/A.lua:1: e" .. x, "") end
+  eq(#env.printed, 4)
 end)
