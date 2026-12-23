@@ -1120,7 +1120,7 @@ test("snag: quiet and the 3-line limit hold in companion mode", function()
   eq(#env.printed, 3)
 end)
 
-local TIP = "Tip: Snag Companion can send your reports for you. Get it at bugs.chrissiena.com/app"
+local TIP = "Tip: Snag Companion can send your reports for you.\nGet it at bugs.chrissiena.com/app"
 local HELP_TIP = "Snag Companion, a free Windows app, sends your reports for you: bugs.chrissiena.com/app"
 
 -- What /snag help says, a line each.
