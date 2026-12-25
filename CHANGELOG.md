@@ -1,6 +1,17 @@
 # [Snag](https://www.curseforge.com/wow/addons/snag)
 
 ## Changes
+### Changes in 1.3.1
+- WoW Forever: your character's surname is now taken out of reports too. Reports saved by an older version can still hold it: `/snag clear` empties them
+- Clear in the copy box removes only the reports it showed, and says how many are still saved. `/snag clear` still empties them all
+- Escape closes the copy box in Details too
+- A character name inside a longer word no longer garbles the report ("On" in "SetOnEvent")
+- Reports keep the time the error happened, and turning `/snag dev` on or off no longer changes whether an earlier error counts as a test
+- Reports with a very long stack, or from an addon with an unusual version number, are no longer refused by the site
+- With an older BugGrabber, errors from the last few seconds are no longer missed by `/snag` or lost on `/reload`
+- `/snag quiet` also stops the line about Snag Companion that waits for a fight to end
+- For authors: `SnagAPI.ReportProblem` can be used directly as a button's click handler
+
 ### Changes in 1.3.0
 - Works with [Snag Companion](https://bugs.chrissiena.com/app/download), a free Windows app that sends your reports for you: nothing to copy and paste while it runs. `/snag addons` and `/snag help` show whether it is on
 - If you have the app and it hasn't run for a day, one line at login says so, at most once a day
