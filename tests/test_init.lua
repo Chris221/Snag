@@ -80,11 +80,12 @@ local function withGame(fn, o)
     WOW_PROJECT_ID = 1, GetLocale = function() return "enUS" end, time = function() return 1764650000 end,
     date = function(fmt, t) return fmt == "%Y-%m-%d %H:%M" and t == 1764650000 and "2025-12-02 04:33" or "?" end,
     C_Timer = { NewTicker = function() end },
-    CreateFrame = function(kind, _, parent) return stub(kind, parent) end,
+    CreateFrame = function(kind, name, parent) local f = stub(kind, parent); f.name = name; return f end,
     UIParent = {}, BackdropTemplateMixin = false, ChatFontNormal = {},
     DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) world.chat[#world.chat + 1] = m end },
     SlashCmdList = {}, UISpecialFrames = {}, SLASH_SNAG1 = false, SnagDB = o.SnagDB or false, SnagAPI = false,
   }
+  for k, v in pairs(o.globals or {}) do G[k] = v end
   local saved = {}
   for k, v in pairs(G) do saved[k] = _G[k]; if v == false then _G[k] = nil else _G[k] = v end end
   local ok, err = pcall(function()
@@ -405,9 +406,17 @@ test("init: SnagAPI reports a caught error through the reporter, and raises noth
     for _, m in ipairs(w.chat) do if m:find("internal error", 1, true) and m:find("box broke", 1, true) then seen = true end end
     for _, m in ipairs(w.printed) do if m:find("internal error", 1, true) and m:find("box broke", 1, true) then seen = true end end
     truthy(seen, "an internal error line")
-    w.ns.reporter.failed = nil
-    SnagAPI:ReportProblem("Drink") -- a colon call: the table lands in the folder argument
-    truthy(w.ns.reporter.failed, "the bad call went through fail too")
+  end)
+end)
+
+test("init: ReportProblem as a button's click handler lets the player pick the addon", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    SnagAPI.ReportProblem({}, "LeftButton") -- OnClick passes the button first
+    local ask = noteFrameOf(w)
+    truthy(ask and ask.shown, "the note box is open")
+    eq(ask.pick.shown, true)
+    eq(w.ns.reporter.failed, false)
   end)
 end)
 
@@ -445,4 +454,30 @@ test("init: opening the note box again for the same addon keeps the note", funct
     eq(ask.noteBox:GetText(), "")
     eq(ask.chosen, "ZeldaLoot_Classic")
   end)
+end)
+
+test("init: Escape closes the copy box by its frame name, in Details too", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    w.handler("Interface/AddOns/Drink/Logic.lua:88: x")
+    SlashCmdList.SNAG("")
+    local copy
+    for _, f in ipairs(w.frames) do if rawget(f, "box") then copy = f end end
+    eq(rawget(copy, "name"), "SnagCopyFrame")
+    local listed = false
+    for _, name in ipairs(UISpecialFrames) do if name == "SnagCopyFrame" then listed = true end end
+    truthy(listed, "registered in UISpecialFrames")
+  end)
+end)
+
+test("init: a Forever character's name and surname are read from the game and scrubbed", function()
+  withGame(function(w)
+    w.fire("ADDON_LOADED", "Snag")
+    w.handler("Interface/AddOns/Drink/Logic.lua:88: Bram Oakfield, Bramble Oakfield")
+    eq(field(SnagDB.recent[1], "message"), "Interface/AddOns/Drink/Logic.lua:88: <player>, <player>")
+  end, { globals = {
+    UnitNameUnmodified = function() return "Bram", "Oakfield" end,
+    UnitName = function() return "Bramble", "Oakfield" end, -- shown another way by a setting
+    GetRealmName = function() return "" end, GetNormalizedRealmName = function() return nil end,
+  } })
 end)

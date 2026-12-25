@@ -296,3 +296,34 @@ end)
 test("details: something that isn't a report says so", function()
   eq(C.details({ "not a report" }, when), GREY .. "(unreadable report)|r")
 end)
+
+test("scrub leaves a name inside a longer word alone", function()
+  eq(C.scrub("SetOnEvent Only On", { "On", "<player>" }), "SetOnEvent Only <player>")
+end)
+
+test("scrub takes a name next to digits, punctuation, or letters of other scripts", function()
+  eq(C.scrub("Bob_1 2Bob3 [Bob] Bob-Bob 玩家Bob死亡", { "Bob", "<player>" }),
+    "<player>_1 2<player>3 [<player>] <player>-<player> 玩家<player>死亡")
+  eq(C.scrub("玩家张三死亡", { "张三", "<player>" }), "玩家<player>死亡")
+end)
+
+test("scrub takes a name right after a color code or other escape", function()
+  eq(C.scrub("|cffffffffBob|r |cnRED:Bob|r |nBob |Hplayer:Bob|hBob|h", { "Bob", "<player>" }),
+    "|cffffffff<player>|r |cnRED:<player>|r |n<player> |Hplayer:<player>|h<player>|h")
+end)
+
+-- The site's rule: ReportParser::validVersion in addon-bugs.
+test("siteVersion keeps a version the site takes", function()
+  for _, v in ipairs({ "0", "1.2.0", "v1.2.0", "1.2.3.4", "1.2.0-beta1", "1.0+build.5", "2026-12-01" }) do
+    eq(C.siteVersion(v), v)
+  end
+end)
+
+test("siteVersion turns any other version into its number, or 0", function()
+  for v, want in pairs({ ["r45"] = "45", ["1.2a"] = "1.2", ["1.2.3.4.5"] = "1.2.3.4", ["Version 2.1"] = "2.1", ["1.2 beta"] = "1.2",
+    ["1."] = "1", ["@project-version@"] = "0", [""] = "0", ["beta"] = "0", ["1.2\nx"] = "1.2",
+    [("9"):rep(40)] = "0", ["1.2-" .. ("x"):rep(40)] = "1.2" }) do
+    eq(C.siteVersion(v), want, v)
+  end
+  eq(C.siteVersion(nil), "0")
+end)
