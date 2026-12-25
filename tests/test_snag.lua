@@ -136,7 +136,7 @@ local function fakeEnv(o)
   function env.bugGrabber() return env.bg end
   function env.eventRegistry() return env.er end
   function env.issecret() return env.secret end
-  function env.playerName() return env.player end
+  function env.playerNames() return { { env.player, env.surname } } end
   function env.realmNames() return { "Azjol-Nerub", "AzjolNerub" } end
   function env.addons()
     return env.addonList or { { folder = "Drink", version = "1.2.0" }, { folder = "ZeldaLoot_Classic", version = "2.4.0" },
@@ -1304,4 +1304,178 @@ test("snag: the line doesn't use up the error lines", function()
   r:OnLogin()
   for _, x in ipairs({ "a", "b", "c", "d" }) do r:Capture("Interface/AddOns/Drink/A.lua:1: e" .. x, "") end
   eq(#env.printed, 4)
+end)
+
+-- WoW: Forever characters have a surname, which UnitName gives as its second value.
+test("snag: a Forever surname is scrubbed, with the name and alone", function()
+  local _, env, st = start({ env = { player = "Bram", surname = "Oakfield" } })
+  env.handler("Interface/AddOns/Drink/A.lua:1: Bram Oakfield, Oakfield, Bram")
+  eq(field(st.recent[1], "message"), "Interface/AddOns/Drink/A.lua:1: <player>, <player>, <player>")
+end)
+
+test("snag: a name run together with its realm is scrubbed", function()
+  local _, env, st = start({ env = { player = "Bram" } })
+  env.handler("Interface/AddOns/Drink/A.lua:1: no key BramAzjolNerub")
+  eq(field(st.recent[1], "message"), "Interface/AddOns/Drink/A.lua:1: no key <player><realm>")
+end)
+
+test("snag: a realm run together with the name is scrubbed", function()
+  local _, env, st = start({ env = { player = "Bram" } })
+  env.handler("Interface/AddOns/Drink/A.lua:1: no key AzjolNerubBram")
+  eq(field(st.recent[1], "message"), "Interface/AddOns/Drink/A.lua:1: no key <realm><player>")
+end)
+
+test("snag: a name run together with its surname is scrubbed", function()
+  local _, env, st = start({ env = { player = "Bram", surname = "Oakfield" } })
+  env.handler("Interface/AddOns/Drink/A.lua:1: BramOakfield, BramOakfieldAzjolNerub")
+  eq(field(st.recent[1], "message"), "Interface/AddOns/Drink/A.lua:1: <player>, <player><realm>")
+end)
+
+-- n different bugs in Drink, saved oldest first.
+local function raise(env, n)
+  for i = 1, n do env.handler("Interface/AddOns/Drink/F" .. string.char(64 + i) .. ".lua:1: boom") end
+end
+
+test("snag: Clear in the copy box keeps the saved reports it didn't show", function()
+  local r, env, st = start()
+  raise(env, 7)
+  local older = { st.recent[6], st.recent[7] }
+  r:HandleSlash("show", function() end)
+  env.copies[1].onClear()
+  eq(st.recent, older)
+  eq(env.copyHides, 1)
+  eq(env.printed[#env.printed], TAG .. " Reports cleared. 2 more are saved: type /snag to copy them.")
+  r:HandleSlash("show", function() end)
+  eq(env.copies[2].text, table.concat(older, "\n"))
+end)
+
+test("snag: Clear keeps an error that arrived while the box was open", function()
+  local r, env, st = start()
+  raise(env, 1)
+  r:HandleSlash("show", function() end)
+  env.handler("Interface/AddOns/Drink/New.lua:1: later")
+  env.copies[1].onClear()
+  eq(#st.recent, 1)
+  eq(field(st.recent[1], "message"), "Interface/AddOns/Drink/New.lua:1: later")
+  eq(env.printed[#env.printed], TAG .. " Reports cleared. 1 more is saved: type /snag to copy it.")
+end)
+
+test("snag: Clear counts only real reports as still saved", function()
+  local r, env, st = start({ state = { dev = false, quiet = false, recent = { false } } })
+  raise(env, 1)
+  r:HandleSlash("show", function() end)
+  env.copies[1].onClear()
+  eq(env.printed[#env.printed], TAG .. " Saved reports cleared.")
+end)
+
+test("snag: Clear removes a shown report that repeated while the box was open", function()
+  local r, env, st = start()
+  raise(env, 1)
+  r:HandleSlash("show", function() end)
+  env.clock = env.clock + 5
+  raise(env, 1)
+  truthy(st.recent[1] ~= env.copies[1].text, "the saved report was updated")
+  env.copies[1].onClear()
+  eq(#st.recent, 0)
+end)
+
+test("snag: Clear keeps a player report with the same note as a shown one", function()
+  local r, env, st = start()
+  r:Report("Drink", "same")
+  r:HandleSlash("show", function() end)
+  local clear = env.copies[#env.copies].onClear
+  env.clock = env.clock + 5
+  local second = r:Report("Drink", "same")
+  clear()
+  eq(st.recent, { second })
+end)
+
+test("snag: a real error stays real when it repeats in dev mode", function()
+  local _, env, st = start()
+  env.handler(OWN)
+  st.dev = true
+  env.clock = env.clock + 5
+  env.handler(OWN)
+  eq(field(st.recent[1], "count"), "2")
+  eq(field(st.recent[1], "dev"), "0")
+end)
+
+test("snag: a test error stays a test, at its own time, when dev mode goes off", function()
+  local r, env, st = start({ state = { dev = true, quiet = false, recent = {} } })
+  env.handler(OWN)
+  env.handler(OWN) -- same second: its count waits for the next refresh
+  st.dev = false
+  env.clock = env.clock + 600
+  local report = shown(r, env)
+  eq(field(report, "count"), "2")
+  eq(field(report, "dev"), "1")
+  eq(field(report, "time"), "1764650000")
+end)
+
+test("snag: a test error that happens for real becomes a real one", function()
+  local _, env, st = start({ state = { dev = true, quiet = false, recent = {} } })
+  env.handler(OWN)
+  st.dev = false
+  env.clock = env.clock + 5
+  env.handler(OWN)
+  eq(field(st.recent[1], "dev"), "0")
+end)
+
+test("snag: a version the site refuses is sent as one it takes, and listed as it is", function()
+  local r, env, st = start({ env = { addonList = { { folder = "Drink", version = "@project-version@" } } } })
+  env.handler(OWN)
+  eq(field(st.recent[1], "version"), "0")
+  eq(field(r:Report("Drink", "x"), "version"), "0")
+  local said, say = sayer()
+  r:HandleSlash("addons", say)
+  eq(said[1], "Snag, reporting for 1 addon: Drink @project-version@")
+end)
+
+-- BugGrabber v11 is only polled: what came in since the last poll must not be missed.
+test("snag: /snag shows a BugGrabber error from before the next poll", function()
+  local bg = fakeBugGrabber()
+  local r, env = start({ env = { bg = bg } })
+  bg:grab(OWN, "")
+  r:HandleSlash("show", function() end)
+  eq(#env.copies, 1)
+  eq(field(env.copies[1].text, "message"), OWN)
+end)
+
+test("snag: a BugGrabber that can't be read doesn't stop /snag", function()
+  local bg = fakeBugGrabber()
+  local r, env = start({ env = { bg = bg } })
+  r:Capture(OWN, "")
+  bg.db = setmetatable({}, { __index = function() error("broken db") end })
+  bg.db[1] = setmetatable({}, { __index = function() error("broken entry") end })
+  r:HandleSlash("show", function() end)
+  eq(#env.copies, 1)
+end)
+
+test("snag: logout saves a BugGrabber error from before the next poll", function()
+  local bg = fakeBugGrabber()
+  local _, env, st = start({ env = { bg = bg } })
+  bg:grab(OWN, "")
+  env.fire("PLAYER_LOGOUT")
+  eq(#st.recent, 1)
+end)
+
+test("snag: a long stack with the addon's own line past the cut is still accepted", function()
+  local other = "[string \"@Interface/AddOns/Other/Thing.lua\"]:12: in function 'f'\n"
+  local own = "[string \"@Interface/AddOns/Drink/Logic.lua\"]:9: in function 'g'"
+  local _, env, st = start({ env = { stack = other:rep(80) .. own } })
+  env.handler("bad argument #1 to 'pairs'")
+  acceptedOK(st.recent[1])
+  local stack = stackOf(st.recent[1])
+  truthy(#stack <= 4000, "within the site's limit")
+  truthy(stack:sub(1, #other) == other, "the top of the stack is kept")
+  truthy(stack:sub(-#own) == own, "the addon's own line is kept")
+end)
+
+test("snag: the app line waiting for combat to end stays quiet after /snag quiet", function()
+  local r, env, st = start({ env = { helper = { app = "1", seen = 1, sending = true }, combat = true } })
+  r:OnLogin()
+  st.quiet = true
+  env.combat = false
+  env.fire("PLAYER_REGEN_ENABLED")
+  eq(env.printed, {})
 end)

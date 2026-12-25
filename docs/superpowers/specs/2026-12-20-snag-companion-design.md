@@ -69,7 +69,8 @@ what has been decided about part 4.
   paste limit moves to a new constant.
 - The `/snag` copy box still shows only the newest **5** (the most the paste page takes at once), so
   pasting by hand works as today. Its text says so when more are saved ("Newest 5 of 23").
-- Clear still empties all of them.
+- The box's Clear removes only the reports it showed, so the older ones can be copied next *(changed 2026-12-25; it
+  emptied all of them)*. `/snag clear` still empties all.
 
 ### Knowing the app is there
 

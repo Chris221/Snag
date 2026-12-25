@@ -111,16 +111,32 @@ function Reporter:discover()
 end
 
 function Reporter:scrub(s)
-  local env, list = self.env, {}
-  local name = env.playerName()
-  if type(name) == "string" and not env.issecret(name) then
-    list[#list + 1] = name
-    list[#list + 1] = "<player>"
+  local env, list, names = self.env, {}, {}
+  local function add(find, repl)
+    list[#list + 1] = find
+    list[#list + 1] = repl
   end
+  local function usable(v) return type(v) == "string" and not env.issecret(v) and v ~= "" end
+  -- { name, surname }: WoW: Forever characters have both, and text holds them together or apart.
+  for _, pair in ipairs(env.playerNames() or {}) do
+    local name, surname = pair[1], pair[2]
+    if usable(name) then
+      names[#names + 1] = name
+      if usable(surname) then
+        names[#names + 1] = name .. " " .. surname
+        names[#names + 1] = name .. surname -- run together, neither is a word of its own
+      end
+    end
+    if usable(surname) then names[#names + 1] = surname end
+  end
+  for _, name in ipairs(names) do add(name, "<player>") end
   for _, realm in ipairs(env.realmNames() or {}) do
-    if type(realm) == "string" and not env.issecret(realm) then
-      list[#list + 1] = realm
-      list[#list + 1] = "<realm>"
+    if usable(realm) then
+      add(realm, "<realm>")
+      for _, name in ipairs(names) do -- run together ("BobStormrage"), likewise
+        add(name .. realm, "<player><realm>")
+        add(realm .. name, "<realm><player>")
+      end
     end
   end
   return Core.scrub(s, list)
@@ -147,24 +163,24 @@ end
 
 -- Encode the entry's report now and swap it in for its previous string in recent, in place.
 function Reporter:encode(entry)
-  local env, st = self.env, self:state()
+  local env = self.env
   local old = entry.report
   entry.report = Core.encode({
     addon = entry.folder,
-    version = self.versions[entry.folder] or "0",
+    version = Core.siteVersion(self.versions[entry.folder]),
     interface = env.interface(),
     build = env.build(),
     flavor = Core.flavorName(env.projectId()),
     locale = env.locale(),
     count = entry.count,
-    time = env.time(),
-    dev = st.dev and true or false,
+    time = entry.time,
+    dev = entry.dev,
     message = entry.cleanMessage,
     stack = entry.cleanStack,
   }, env.bit)
   entry.encodedAt = env.time()
   self.dirty[entry] = nil
-  local recent = st.recent
+  local recent = self:state().recent
   for i = 1, #recent do
     if recent[i] == old then
       recent[i] = entry.report
@@ -211,8 +227,10 @@ function Reporter:promote(entry)
   while #recent > MAX_RECENT do table.remove(recent) end
 end
 
--- Bring every report with uncounted repeats up to date (before showing, and at logout).
+-- Bring every report up to date (before showing, and at logout): fetch what BugGrabber took since
+-- the last poll, then count the uncounted repeats.
 function Reporter:refresh()
+  if self.bg then self:guard(Reporter.scan, self.bg) end
   for entry in pairs(self.dirty) do self:encode(entry) end
 end
 
@@ -227,10 +245,15 @@ function Reporter:capture(message, stack, source, add)
 
   -- Session dedupe on a normalized message: repeats only bump the count, and re-encode at most
   -- once a second (an every-frame error must stay cheap); showing the report catches up.
+  -- When it happened and whether in dev mode are kept now: the report may be encoded later. One
+  -- real occurrence makes it a real error, since the site never alerts on a test.
   local key = folder .. "\n" .. Core.dedupeKey(message)
   local entry = self.seen[key]
+  local dev = self:state().dev and true or false
   if entry then
     entry.count = entry.count + (add or 1)
+    entry.time = env.time()
+    entry.dev = entry.dev and dev
     self.dirty[entry] = true
     if env.time() ~= entry.encodedAt then self:encode(entry) end
     self:promote(entry)
@@ -239,7 +262,7 @@ function Reporter:capture(message, stack, source, add)
   if self.seenCount >= MAX_SEEN then return end
   self.seenCount = self.seenCount + 1
   local blocked = message:sub(1, #BLOCKED_PREFIX) == BLOCKED_PREFIX
-  entry = { folder = folder, count = 1, cleanMessage = self:scrub(message),
+  entry = { folder = folder, count = 1, time = env.time(), dev = dev, cleanMessage = self:scrub(message),
     cleanStack = blocked and "" or self:scrub(stack) }
   self.seen[key] = entry
   self:encode(entry) -- before the chat line, so a failing line still leaves a copyable report
@@ -282,6 +305,7 @@ function Reporter:sayAppLine()
   if not self.appLine or self.env.inCombat() then return end
   local line = self.appLine
   self.appLine = nil
+  if self:state().quiet then return end -- turned on during the fight
   self:state().appLine = self.env.time()
   self.env.print(line)
 end
@@ -299,15 +323,14 @@ function Reporter:onCombat()
   self.env.hideNote()
 end
 
--- The copy box's Clear button: the player has pasted the reports, so they go. onClear(self)
--- replaces the default (all saved reports) when the box shows only some of them.
+-- onClear(self) is the copy box's Clear button: the player has pasted what the box shows, so that goes.
 function Reporter:showCopy(report, hint, details, onClear)
   local tip = nil
   if not self.tipped and self:couldUseApp() then
     self.tipped = true -- once a session
     tip = APP_TIP
   end
-  self.env.showCopy(report, hint or HINT, function() self:guard(onClear or Reporter.clearFromBox) end, details, tip)
+  self.env.showCopy(report, hint or HINT, function() self:guard(onClear) end, details, tip)
 end
 
 function Reporter:clear()
@@ -315,10 +338,30 @@ function Reporter:clear()
   for i = #recent, 1, -1 do recent[i] = nil end
 end
 
-function Reporter:clearFromBox()
-  self:clear()
+-- Removes the reports the copy box showed, and keeps the ones it didn't: older ones, and errors that
+-- arrived since. A shown error that repeated meanwhile has a new string, so errors go by their bug
+-- on the site; two player reports can share a note, so those go by their string alone.
+function Reporter:clearShown(reports)
+  local shown = {}
+  for _, report in ipairs(reports) do
+    shown[report] = true
+    local key = self:reportKey(report)
+    if key and not key:find("\n[PLAYER_REPORT]", 1, true) then shown[key] = true end
+  end
+  local recent, left = self:state().recent, 0
+  for i = #recent, 1, -1 do
+    local r = recent[i]
+    if type(r) == "string" then
+      if shown[r] or shown[self:reportKey(r)] then table.remove(recent, i) else left = left + 1 end
+    end
+  end
   self.env.hideCopy()
-  self.env.print(TAG .. " Saved reports cleared.")
+  if left == 0 then
+    self.env.print(TAG .. " Saved reports cleared.")
+  else
+    self.env.print(TAG .. " Reports cleared. " .. left .. (left == 1 and " more is saved: type /snag to copy it."
+      or " more are saved: type /snag to copy them."))
+  end
 end
 
 -- The box after Make report shows one report, so its Clear removes only that one.
@@ -384,6 +427,7 @@ end
 -- BugGrabber is present: listen on every channel it might use, then scan what it already holds.
 function Reporter:hookBugGrabber(bg)
   local env = self.env
+  self.bg = bg
   -- v12 fires this. v11 never does, even on clients where EventRegistry exists.
   local er = env.eventRegistry()
   if type(er) == "table" and type(er.RegisterCallback) == "function" and type(bg.GetErrorByID) == "function" then
@@ -515,7 +559,7 @@ function Reporter:report(folder, note)
   end
   local report = Core.encode({
     addon = folder,
-    version = self.versions[folder],
+    version = Core.siteVersion(self.versions[folder]),
     interface = env.interface(),
     build = env.build(),
     flavor = Core.flavorName(env.projectId()),
@@ -541,10 +585,11 @@ function Reporter:Report(folder, note)
 end
 
 -- Asks for the note, then makes the report. A name that isn't a Snag addon is matched without
--- regard to case; nil lets the player pick in the box.
+-- regard to case; nil lets the player pick in the box, and so does anything but a name (an addon may
+-- set SnagAPI.ReportProblem as a button's OnClick, which passes the button).
 function Reporter:openReport(folder)
   local resolved
-  if folder and folder ~= "" then
+  if type(folder) == "string" and folder ~= "" then
     resolved = self:resolveFolder(folder)
     if not resolved then
       self.env.print(TAG .. " " .. folder .. " doesn't use Snag.")
@@ -566,10 +611,12 @@ function Reporter:show(say)
     end
   end
   local details = #reports > 0 and Core.details(reports, self.env.date) or nil
+  local function onClear(me) me:clearShown(reports) end
   if #reports > 1 then
-    self:showCopy(table.concat(reports, "\n"), saved > MAX_PASTE and HINT_SOME:format(MAX_PASTE, saved) or HINT_ALL, details)
+    self:showCopy(table.concat(reports, "\n"), saved > MAX_PASTE and HINT_SOME:format(MAX_PASTE, saved) or HINT_ALL, details,
+      onClear)
   elseif reports[1] then
-    self:showCopy(reports[1], nil, details)
+    self:showCopy(reports[1], nil, details, onClear)
   else
     say("No errors captured.")
   end
@@ -690,7 +737,13 @@ function buildRealEnv()
   function env.bugGrabber() return type(BugGrabber) == "table" and BugGrabber or nil end
   function env.eventRegistry() return type(EventRegistry) == "table" and EventRegistry or nil end
   function env.issecret(v) return issecretvalue ~= nil and issecretvalue(v) and true or false end
-  function env.playerName() return (UnitName("player")) end
+  -- The player's { name, surname }: only WoW: Forever gives a surname, as the second value.
+  -- UnitNameUnmodified is the name as it is, UnitName as a setting may show it.
+  function env.playerNames()
+    local list = { { UnitName("player") } }
+    if UnitNameUnmodified then list[2] = { UnitNameUnmodified("player") } end
+    return list
+  end
   function env.realmNames()
     local list = {}
     local a = GetRealmName and GetRealmName()
@@ -773,7 +826,9 @@ function buildRealEnv()
 
   function env.showCopy(text, hint, onClear, details, tip)
     if not copyFrame then
-      local f = panel(520, 260)
+      local f = panel(520, 260, "SnagCopyFrame")
+      -- Escape closes it in Details too, where no edit box has the keyboard.
+      if UISpecialFrames then table.insert(UISpecialFrames, "SnagCopyFrame") end
       f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
       f.hint:SetPoint("TOP", f, "TOP", 0, -22)
       local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")

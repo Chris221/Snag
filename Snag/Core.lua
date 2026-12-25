@@ -9,6 +9,7 @@ Core.PREFIX = "!Snag:1:"
 
 local MAX_MESSAGE = 1000
 local MAX_STACK = 4000
+local MAX_TAIL = 2000 -- of it, when the middle is cut (fitStack)
 local MAX_COUNT = 999999 -- the server takes 1..6 digits
 local EMPTY_MESSAGE = "(no message)" -- the server needs at least one character
 
@@ -175,8 +176,21 @@ local function restore(s, saved)
   return (s:gsub("\1(%d+)\2", function(i) return saved[tonumber(i)] end))
 end
 
+local function isLetter(c) return c:find("^[A-Za-z]") ~= nil end
+
+-- Whether s[i..j] is only a piece of a longer word: "On" in "SetOnEvent". Only ASCII letters join:
+-- Chinese writes names with no spaces around them, and missing a name is worse than one too many.
+-- The letters that end a color code or other escape ("|cffffffff", "|n", "|h") are not part of a word.
+local function insideWord(s, i, j)
+  if isLetter(s:sub(j, j)) and isLetter(s:sub(j + 1, j + 1)) then return true end
+  if not (isLetter(s:sub(i, i)) and isLetter(s:sub(i - 1, i - 1))) then return false end
+  local before = s:sub(math.max(1, i - 10), i - 1)
+  return not (before:find("|%a$") or before:find("|c%x%x%x%x%x%x%x%x$"))
+end
+
 -- pairs is a flat list {find1, repl1, find2, repl2, ...}. Empty/nil finds are skipped,
--- longest find goes first, matching and replacement are plain text. Addon paths are kept.
+-- longest find goes first, matching and replacement are plain text. Addon paths are kept, and so
+-- is a find that is only a piece of a longer word.
 function Core.scrub(s, pairs)
   local list = {}
   if pairs then
@@ -196,7 +210,7 @@ function Core.scrub(s, pairs)
       local i, j = s:find(find, pos, true)
       if not i then break end
       out[#out + 1] = s:sub(pos, i - 1)
-      out[#out + 1] = repl
+      out[#out + 1] = insideWord(s, i, j) and find or repl
       pos = j + 1
     end
     out[#out + 1] = s:sub(pos)
@@ -268,11 +282,58 @@ function Core.flavorName(projectId)
   return FLAVORS[projectId or 0] or ("p" .. tostring(projectId or 0))
 end
 
+-- The site's version rule (addon-bugs ReportParser::validVersion): it refuses a report whose
+-- version doesn't fit, such as "r45", "1.2a" or a checkout's "@project-version@".
+local function validVersion(v)
+  if #v > 32 then return false end
+  local rest = v:match("^v?%d+(.*)$")
+  if not rest then return false end
+  for _ = 1, 3 do rest = rest:match("^%.%d+(.*)$") or rest end
+  return rest == "" or rest:find("^[-+][%w.%-]+$") ~= nil
+end
+
+-- The version as it is when the site takes it, else the number in it, else "0".
+function Core.siteVersion(version)
+  version = tostring(version or "0")
+  if validVersion(version) then return version end
+  local number, rest = version:match("^[%a%s.]*(%d+)(.*)$")
+  if not number then return "0" end
+  for _ = 1, 3 do
+    local part, after = rest:match("^(%.%d+)(.*)$")
+    if not part then break end
+    number, rest = number .. part, after
+  end
+  return validVersion(number) and number or "0"
+end
+
+-- Where text shows the site that the report is the addon's (ReportParser::ownsText), or nil. The
+-- addon's own files count before its Libs/.
+local function ownedAt(addon, text)
+  return ownPathAt(text, "AddOns/" .. addon .. "/") or ownPathAt(text, "AddOns\\" .. addon .. "\\")
+    or text:find("AddOns/" .. addon .. "/", 1, true) or text:find("AddOns\\" .. addon .. "\\", 1, true)
+end
+
+-- The stack cut to MAX_STACK. When the cut would drop the only sign of whose error it is, the site
+-- would refuse the report: then the middle goes instead, and the addon's first line is kept.
+local CUT = "\n...\n"
+local function fitStack(addon, message, stack)
+  local head = Core.truncateUtf8(stack, MAX_STACK)
+  if head == stack or ownedAt(addon, message) or message:find("AddOn '" .. addon .. "'", 1, true)
+    or ownedAt(addon, head) then
+    return head
+  end
+  local at = ownedAt(addon, stack)
+  if not at then return head end
+  while at > 1 and stack:sub(at - 1, at - 1) ~= "\n" do at = at - 1 end
+  local tail = Core.truncateUtf8(stack:sub(at), MAX_TAIL)
+  return Core.truncateUtf8(stack, MAX_STACK - #CUT - #tail) .. CUT .. tail
+end
+
 function Core.encode(f, bit)
   local message = (tostring(f.message or ""):gsub("\r?\n", " "))
   message = Core.truncateUtf8(message, MAX_MESSAGE)
   if message == "" then message = EMPTY_MESSAGE end
-  local stack = Core.truncateUtf8(tostring(f.stack or ""), MAX_STACK)
+  local stack = fitStack(tostring(f.addon), message, tostring(f.stack or ""))
   local count = f.count
   if type(count) == "number" and count > MAX_COUNT then count = MAX_COUNT end
   local header = {

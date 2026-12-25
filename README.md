@@ -17,11 +17,11 @@ The first time an addon hits an error in a session, one line appears in chat:
 
 | Command | What it does |
 |---|---|
-| `/snag` | Opens the copy box with the newest 5 saved reports, one per line (Snag keeps up to 50). Press Ctrl+C and paste them all at bugs.chrissiena.com, then click Clear so they aren't sent twice. |
+| `/snag` | Opens the copy box with the newest 5 saved reports, one per line (Snag keeps up to 50). Press Ctrl+C and paste them all at bugs.chrissiena.com, then click Clear so they aren't sent twice. Clear removes only the reports the box showed; type `/snag` again for the next ones. |
 | `/snag report [addon]` | Opens a one-line box: say what went wrong and click Make report. The copy box then shows just that report. Without an addon name you pick one in the box. |
 | `/snag addons` | Shows Snag's version and lists the addons that use it, with their versions. An installed addon that is turned off shows as "not loaded". |
 | `/snag quiet` | Turns the chat lines off (or back on). Errors are still saved for `/snag`. |
-| `/snag clear` | Empties the saved reports. |
+| `/snag clear` | Empties the saved reports, all of them. |
 | `/snag dev` | Dev mode: reports are marked as tests and never alert the author. |
 | `/snag crash` | In dev mode, raises a test error. |
 | `/snag help` | Shows Snag's version and lists the commands. |
@@ -56,7 +56,8 @@ Add two lines to every one of your addon's TOC files:
 
 Your addon still loads and works without Snag. With it, Snag catches errors from your addon's
 own files (not its embedded `Libs/`) and blocked actions it causes. Each report carries your
-addon's folder name and `## Version`.
+addon's folder name and `## Version`. The site takes versions like `1.2.0`, `v1.2.0` or
+`1.2.0-beta1`; from any other, Snag sends the number in it (`1.2a` goes as `1.2`), or `0`.
 
 Players can also report a problem by hand. They type `/snag report YourAddon`, or you call
 `SnagAPI.ReportProblem("YourAddon")` from a button or slash command. Snag asks for a one-line note
