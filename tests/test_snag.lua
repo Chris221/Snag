@@ -1319,6 +1319,18 @@ test("snag: a name run together with its realm is scrubbed", function()
   eq(field(st.recent[1], "message"), "Interface/AddOns/Drink/A.lua:1: no key <player><realm>")
 end)
 
+test("snag: a realm run together with the name is scrubbed", function()
+  local _, env, st = start({ env = { player = "Bram" } })
+  env.handler("Interface/AddOns/Drink/A.lua:1: no key AzjolNerubBram")
+  eq(field(st.recent[1], "message"), "Interface/AddOns/Drink/A.lua:1: no key <realm><player>")
+end)
+
+test("snag: a name run together with its surname is scrubbed", function()
+  local _, env, st = start({ env = { player = "Bram", surname = "Oakfield" } })
+  env.handler("Interface/AddOns/Drink/A.lua:1: BramOakfield, BramOakfieldAzjolNerub")
+  eq(field(st.recent[1], "message"), "Interface/AddOns/Drink/A.lua:1: <player>, <player><realm>")
+end)
+
 -- n different bugs in Drink, saved oldest first.
 local function raise(env, n)
   for i = 1, n do env.handler("Interface/AddOns/Drink/F" .. string.char(64 + i) .. ".lua:1: boom") end

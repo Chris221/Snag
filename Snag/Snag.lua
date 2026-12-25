@@ -122,7 +122,10 @@ function Reporter:scrub(s)
     local name, surname = pair[1], pair[2]
     if usable(name) then
       names[#names + 1] = name
-      if usable(surname) then names[#names + 1] = name .. " " .. surname end
+      if usable(surname) then
+        names[#names + 1] = name .. " " .. surname
+        names[#names + 1] = name .. surname -- run together, neither is a word of its own
+      end
     end
     if usable(surname) then names[#names + 1] = surname end
   end
@@ -130,8 +133,10 @@ function Reporter:scrub(s)
   for _, realm in ipairs(env.realmNames() or {}) do
     if usable(realm) then
       add(realm, "<realm>")
-      -- Run together ("BobStormrage"), neither is a word of its own.
-      for _, name in ipairs(names) do add(name .. realm, "<player><realm>") end
+      for _, name in ipairs(names) do -- run together ("BobStormrage"), likewise
+        add(name .. realm, "<player><realm>")
+        add(realm .. name, "<realm><player>")
+      end
     end
   end
   return Core.scrub(s, list)
